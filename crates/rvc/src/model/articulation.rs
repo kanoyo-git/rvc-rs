@@ -11,6 +11,7 @@ use crate::catalog::{ArticulationDetector, ArticulationProfile};
 
 #[path = "articulation/frication.rs"]
 pub(super) mod frication;
+mod periodicity;
 
 const EDGES: [u32; 10] = [80, 300, 750, 1500, 3000, 5000, 8000, 12000, 16000, 20000];
 const BANDS: usize = 9;
@@ -268,13 +269,17 @@ impl Frame {
 
 fn normalize(frames: &mut [Frame]) {
     let mut levels: Vec<_> = frames.iter().map(|f| f.level).collect();
-    levels.sort_unstable_by(f64::total_cmp);
-    let p = 0.9 * (levels.len() - 1) as f64;
-    let low = levels[p.floor() as usize];
-    let peak = low + (levels[p.ceil() as usize] - low) * p.fract();
+    let peak = percentile90(&mut levels);
     for f in frames {
         f.relative_to(peak);
     }
+}
+
+fn percentile90(levels: &mut [f64]) -> f64 {
+    levels.sort_unstable_by(f64::total_cmp);
+    let p = 0.9 * (levels.len() - 1) as f64;
+    let low = levels[p.floor() as usize];
+    low + (levels[p.ceil() as usize] - low) * p.fract()
 }
 
 fn mean_window<const N: usize>(frames: &[[f64; N]], frame: usize, radius: usize) -> [f64; N] {
@@ -550,6 +555,11 @@ pub(super) fn apply(
             output, n, &layout, &src, &dynamic, &events, params, template,
         );
     }
+    if let Some(params) = &profile.periodicity
+        && params.cap > 0.0
+    {
+        periodicity::apply(output, n, &layout, rate, &src, &dynamic, params.cap);
+    }
 }
 
 /// Analyze the unmodified generator frame before committing any overlapping samples.
@@ -617,6 +627,7 @@ mod tests {
         ArticulationProfile {
             version: 2,
             frication: None,
+            periodicity: None,
             weights: vec![vec![0.0; 37]; 18],
             bias: [0.0; 18],
             detector: ArticulationDetector {
@@ -656,6 +667,60 @@ mod tests {
             apply(&mut output, &source, 40_000, &profile, 0);
             assert_eq!(output, original);
         }
+    }
+
+    #[test]
+    fn optional_periodicity_preserves_disabled_audio_and_uses_only_source_statistics() {
+        use crate::catalog::PeriodicityProfile;
+        let n = 16_149;
+        let original = singing(n, 180.0, 0.0);
+        let mut state = 18_u32;
+        let mut low_noise = 0.0;
+        let source: Vec<_> = singing(n, 151.0, 0.7)
+            .into_iter()
+            .enumerate()
+            .map(|(i, note)| {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                let noise = (state >> 8) as f32 / 16_777_216.0 - 0.5;
+                low_noise = 0.82 * low_noise + 0.18 * noise;
+                if (3000..12500).contains(&i) {
+                    0.28 * note + low_noise
+                } else {
+                    note
+                }
+            })
+            .collect();
+        let mut p = profile(-30.0);
+        p.version = 3;
+        let mut previous = original.clone();
+        apply(&mut previous, &source, 40_000, &p, 0);
+        p.periodicity = Some(PeriodicityProfile {
+            version: 1,
+            cap: 0.0,
+        });
+        let mut zero = original.clone();
+        apply(&mut zero, &source, 40_000, &p, 0);
+        assert_eq!(zero, previous);
+        p.periodicity.as_mut().unwrap().cap = 0.42;
+        assert!(p.validate().is_ok());
+        let mut corrected = original.clone();
+        apply(&mut corrected, &source, 40_000, &p, 0);
+        assert!(
+            corrected
+                .iter()
+                .zip(&previous)
+                .any(|(a, b)| (a - b).abs() > 1e-3)
+        );
+        assert!(corrected.iter().all(|x| x.is_finite()));
+        let mut reversed = original;
+        let opposite: Vec<_> = source.iter().map(|v| -v).collect();
+        apply(&mut reversed, &opposite, 40_000, &p, 0);
+        assert_eq!(reversed, corrected);
+        p.version = 2;
+        assert!(p.validate().is_err());
+        p.version = 3;
+        p.periodicity.as_mut().unwrap().cap = f64::NAN;
+        assert!(p.validate().is_err());
     }
 
     #[test]

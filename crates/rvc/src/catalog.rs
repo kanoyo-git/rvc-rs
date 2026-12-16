@@ -23,6 +23,15 @@ pub struct ArticulationProfile {
     pub detector: ArticulationDetector,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frication: Option<FricationProfile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub periodicity: Option<PeriodicityProfile>,
+}
+
+/// Limit excess periodic excitation relative to the source on rough voiced syllables.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct PeriodicityProfile {
+    pub version: u8,
+    pub cap: f64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -68,6 +77,12 @@ impl ArticulationProfile {
             self.detector.scale.iter().all(|&n| n > 0.0),
             "invalid articulation detector scale"
         );
+        if let Some(p) = &self.periodicity {
+            ensure!(
+                self.version == 3 && p.version == 1 && (0.0..=0.55).contains(&p.cap),
+                "invalid articulation periodicity profile"
+            );
+        }
         if let Some(f) = &self.frication {
             ensure!(self.version == 3, "frication requires articulation version 3");
             ensure!(f.version == 1 && f.target_mix.iter().chain(&f.band_strength)

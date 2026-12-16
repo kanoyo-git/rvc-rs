@@ -874,10 +874,16 @@ const NVC_RECIPE = {
   multiScaleMel: false, mrdDisc: false, decAa: false, freshStart: false,
   stftLoss: 0, phoneticLoss: 0, trainOnly: "", timbreMode: "off",
 };
-const CONTENTVEC_RECIPE = { ...NVC_RECIPE, trainEmbedder: "hubert_base", hfBands: false, unvoicedF0: "zero", totalEpoch: 60, saveEvery: 60 };
+const REVISED_NVC_RECIPE = {
+  ...NVC_RECIPE, hfBands: false, unvoicedF0: "zero", totalEpoch: 60, saveEvery: 60,
+};
+const CONTENTVEC_RECIPE = { ...REVISED_NVC_RECIPE, trainEmbedder: "hubert_base" };
 const NVC_PRETRAINS = new Map([
   ["NVC-Pretrained", { settings: NVC_RECIPE, hint: "nvcPretrainedHint" }],
+  ["NVC-Pretrained-Revision", { settings: REVISED_NVC_RECIPE, hint: "revisedNvcPretrainedHint" }],
+  ["NVC-Pretrained-ContentVec", { settings: CONTENTVEC_RECIPE, hint: "contentvecNvcPretrainedHint" }],
   [CONTENTVEC_NVC_DIRECTORY, { settings: CONTENTVEC_RECIPE, hint: "contentvecNvcPretrainedHint" }],
+  ["NVC-Pretrained-Rage-mHuBERT", { settings: REVISED_NVC_RECIPE, hint: "revisedNvcPretrainedHint" }],
 ]);
 
 function readRecipeSettings() {

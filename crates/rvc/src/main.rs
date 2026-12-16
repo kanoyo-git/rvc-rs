@@ -244,6 +244,9 @@ struct InferOptions {
     input: Option<PathBuf>,
     #[arg(long)]
     output: Option<PathBuf>,
+    /// Reset the synthesis noise seed for each input file for repeatable comparisons.
+    #[arg(long)]
+    seed: Option<i64>,
     #[arg(long)]
     speaker_id: Option<i64>,
     #[arg(long, default_value_t = 0, allow_negative_numbers = true)]
@@ -672,6 +675,9 @@ fn infer(paths: &Paths, model: &std::path::Path, args: InferOptions) -> Result<(
     let mut failed = 0;
     for (source, target, format) in jobs {
         let result = (|| -> Result<()> {
+            if let Some(seed) = args.seed {
+                tch::manual_seed(seed);
+            }
             let samples = audio::read_mono(&source, audio::ANALYSIS_RATE)?;
             let hires = if engine.needs_hires(settings) {
                 Some(audio::read_mono(&source, engine.rate())?)
