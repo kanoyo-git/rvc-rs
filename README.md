@@ -67,7 +67,7 @@ nvc train \
 
 ## Google Colab
 
-Блокноты [NVC-Studio.ru.ipynb](NVC-Studio.ru.ipynb) и [NVC-Studio.ipynb](NVC-Studio.ipynb) скачивают сборку `0.3.0` под PyTorch в среде Colab, при необходимости загружают претрейны `NVC V2` / `NVC V2.5` с [kanoyo/NVC-Pretrained](https://huggingface.co/kanoyo/NVC-Pretrained) и запускают Studio. Вход защищён логином `nvc` и паролем (`NVC_SHARE_PASSWORD`), а раздел «Без интерфейса» дублирует конвертацию, каверы, разделение и дообучение через CLI-ячейки.
+Блокноты [NVC-Studio.ru.ipynb](NVC-Studio.ru.ipynb) и [NVC-Studio.ipynb](NVC-Studio.ipynb) скачивают сборку `0.3.0` под PyTorch в среде Colab, в ячейке `1` заранее загружают выбранные претрейны `NVC V2` / `NVC V2.5` с [kanoyo/NVC-Pretrained](https://huggingface.co/kanoyo/NVC-Pretrained), вокодер NSF-HiFiGAN 44.1 кГц, ContentVec, RMVPE, FCPE и модели BS-RoFormer для каверов (отключается в ячейке `0`), после чего запускают Studio. Вход защищён логином `nvc` и паролем (`NVC_SHARE_PASSWORD`), а раздел «Без интерфейса» дублирует конвертацию, каверы, разделение и дообучение через CLI-ячейки.
 
 ## Бенчмарки и лицензия
 
