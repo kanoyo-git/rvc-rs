@@ -1,0 +1,538 @@
+{
+  "total_clips": 609681,
+  "total_hours": 789.05,
+  "train_speakers": 780,
+  "unseen_speakers": [
+    "daps_f10",
+    "daps_m10",
+    "ears_p104",
+    "ears_p105",
+    "ears_p106",
+    "ears_p107",
+    "es_ar_f_00295",
+    "es_ar_f_00610",
+    "es_ar_m_00610",
+    "es_ar_m_01523",
+    "gt_EN-Tenor-1",
+    "gt_ES-Soprano-1",
+    "gt_JA-Tenor-1",
+    "m4_m4_soprano_3",
+    "m4_m4_tenor_7",
+    "nus48e_VKOW",
+    "nus48e_ZHIY",
+    "uk_ie_m_02484",
+    "uk_ie_m_03397",
+    "uk_mid_f_02484",
+    "uk_mid_f_03397",
+    "vctk_p225",
+    "vctk_p226",
+    "vctk_p227",
+    "vctk_p228",
+    "vs_male9"
+  ],
+  "num_unseen_speakers": 26,
+  "dropped_legacy_langswap_clips": 3446,
+  "v3_new_shards": 114,
+  "v3_new_gb": 45.35,
+  "hours_by_split": {
+    "train": {
+      "clips": 593018,
+      "hours": 761.43,
+      "speakers": 780
+    },
+    "val_seen": {
+      "clips": 3281,
+      "hours": 4.9,
+      "speakers": 676
+    },
+    "val_unseen": {
+      "clips": 13382,
+      "hours": 22.71,
+      "speakers": 26
+    }
+  },
+  "train_hours_by_group": {
+    "expressive": 98.73,
+    "russian": 53.25,
+    "singing": 118.64,
+    "singing_extreme": 1.77,
+    "speech_multi": 489.04
+  },
+  "by_source": {
+    "cantoria": {
+      "clips": 952,
+      "hours": 1.92,
+      "speakers": 4
+    },
+    "csd": {
+      "clips": 1925,
+      "hours": 4.39,
+      "speakers": 1
+    },
+    "daps_cleanraw": {
+      "clips": 1901,
+      "hours": 4.31,
+      "speakers": 20
+    },
+    "emvd": {
+      "clips": 881,
+      "hours": 1.77,
+      "speakers": 22
+    },
+    "hsvc_arabic": {
+      "clips": 11939,
+      "hours": 15.35,
+      "speakers": 2
+    },
+    "hsvc_ears": {
+      "clips": 44042,
+      "hours": 99.02,
+      "speakers": 107
+    },
+    "hsvc_expresso_conv": {
+      "clips": 25026,
+      "hours": 28.93,
+      "speakers": 4
+    },
+    "hsvc_gtsinger_v2": {
+      "clips": 35768,
+      "hours": 74.26,
+      "speakers": 20
+    },
+    "hsvc_hifitts": {
+      "clips": 212619,
+      "hours": 193.67,
+      "speakers": 10
+    },
+    "hsvc_hindi": {
+      "clips": 14230,
+      "hours": 25.26,
+      "speakers": 2
+    },
+    "hsvc_m4singer": {
+      "clips": 23826,
+      "hours": 34.15,
+      "speakers": 21
+    },
+    "hsvc_openslr_es": {
+      "clips": 24449,
+      "hours": 35.26,
+      "speakers": 174
+    },
+    "hsvc_openslr_uk": {
+      "clips": 18026,
+      "hours": 26.65,
+      "speakers": 120
+    },
+    "hsvc_pt_br": {
+      "clips": 4949,
+      "hours": 9.44,
+      "speakers": 1
+    },
+    "hsvc_ravdess": {
+      "clips": 1341,
+      "hours": 0.89,
+      "speakers": 24
+    },
+    "hsvc_slavic": {
+      "clips": 22355,
+      "hours": 31.41,
+      "speakers": 1
+    },
+    "hsvc_tamil": {
+      "clips": 8077,
+      "hours": 15.66,
+      "speakers": 2
+    },
+    "hsvc_turkish": {
+      "clips": 13298,
+      "hours": 23.77,
+      "speakers": 1
+    },
+    "hsvc_v1_wavs": {
+      "clips": 103789,
+      "hours": 101.86,
+      "speakers": 133
+    },
+    "hsvc_vietnamese": {
+      "clips": 9516,
+      "hours": 21.83,
+      "speakers": 1
+    },
+    "lada": {
+      "clips": 7484,
+      "hours": 6.31,
+      "speakers": 1
+    },
+    "langswap_ru_v3": {
+      "clips": 10513,
+      "hours": 16.74,
+      "speakers": 3
+    },
+    "lem_utau": {
+      "clips": 9088,
+      "hours": 9.72,
+      "speakers": 1
+    },
+    "musdb18hq": {
+      "clips": 1499,
+      "hours": 3.05,
+      "speakers": 123
+    },
+    "nus48e": {
+      "clips": 1184,
+      "hours": 2.58,
+      "speakers": 12
+    },
+    "ravdess_song": {
+      "clips": 1004,
+      "hours": 0.82,
+      "speakers": 23
+    }
+  },
+  "ingest_source_stats": {
+    "hsvc_arabic": {
+      "source": "hsvc_arabic",
+      "clips": 11939,
+      "hours": 15.354,
+      "speakers": 2,
+      "shards": [
+        "v3_hsvc_arabic_000.bin",
+        "v3_hsvc_arabic_001.bin",
+        "v3_hsvc_arabic_002.bin",
+        "v3_hsvc_arabic_003.bin"
+      ],
+      "filter_stats": {
+        "kept": 11939,
+        "narrowband": 16,
+        "silent": 1,
+        "too_short": 1
+      },
+      "wall_seconds": 109.8
+    },
+    "hsvc_hifitts": {
+      "source": "hsvc_hifitts",
+      "clips": 212619,
+      "hours": 193.674,
+      "speakers": 10,
+      "shards": [
+        "v3_hsvc_hifitts_000.bin",
+        "v3_hsvc_hifitts_001.bin",
+        "v3_hsvc_hifitts_002.bin",
+        "v3_hsvc_hifitts_003.bin",
+        "v3_hsvc_hifitts_004.bin",
+        "v3_hsvc_hifitts_005.bin",
+        "v3_hsvc_hifitts_006.bin",
+        "v3_hsvc_hifitts_007.bin",
+        "v3_hsvc_hifitts_008.bin",
+        "v3_hsvc_hifitts_009.bin",
+        "v3_hsvc_hifitts_010.bin",
+        "v3_hsvc_hifitts_011.bin",
+        "v3_hsvc_hifitts_012.bin",
+        "v3_hsvc_hifitts_013.bin",
+        "v3_hsvc_hifitts_014.bin",
+        "v3_hsvc_hifitts_015.bin",
+        "v3_hsvc_hifitts_016.bin",
+        "v3_hsvc_hifitts_017.bin",
+        "v3_hsvc_hifitts_018.bin",
+        "v3_hsvc_hifitts_019.bin",
+        "v3_hsvc_hifitts_020.bin",
+        "v3_hsvc_hifitts_021.bin",
+        "v3_hsvc_hifitts_022.bin",
+        "v3_hsvc_hifitts_023.bin",
+        "v3_hsvc_hifitts_024.bin",
+        "v3_hsvc_hifitts_025.bin",
+        "v3_hsvc_hifitts_026.bin",
+        "v3_hsvc_hifitts_027.bin",
+        "v3_hsvc_hifitts_028.bin",
+        "v3_hsvc_hifitts_029.bin",
+        "v3_hsvc_hifitts_030.bin",
+        "v3_hsvc_hifitts_031.bin",
+        "v3_hsvc_hifitts_032.bin",
+        "v3_hsvc_hifitts_033.bin",
+        "v3_hsvc_hifitts_034.bin",
+        "v3_hsvc_hifitts_035.bin",
+        "v3_hsvc_hifitts_036.bin",
+        "v3_hsvc_hifitts_037.bin",
+        "v3_hsvc_hifitts_038.bin",
+        "v3_hsvc_hifitts_039.bin",
+        "v3_hsvc_hifitts_040.bin",
+        "v3_hsvc_hifitts_041.bin",
+        "v3_hsvc_hifitts_042.bin",
+        "v3_hsvc_hifitts_043.bin",
+        "v3_hsvc_hifitts_044.bin",
+        "v3_hsvc_hifitts_045.bin",
+        "v3_hsvc_hifitts_046.bin",
+        "v3_hsvc_hifitts_047.bin",
+        "v3_hsvc_hifitts_048.bin",
+        "v3_hsvc_hifitts_049.bin",
+        "v3_hsvc_hifitts_050.bin",
+        "v3_hsvc_hifitts_051.bin",
+        "v3_hsvc_hifitts_052.bin",
+        "v3_hsvc_hifitts_053.bin",
+        "v3_hsvc_hifitts_054.bin",
+        "v3_hsvc_hifitts_055.bin",
+        "v3_hsvc_hifitts_056.bin",
+        "v3_hsvc_hifitts_057.bin",
+        "v3_hsvc_hifitts_058.bin",
+        "v3_hsvc_hifitts_059.bin"
+      ],
+      "filter_stats": {
+        "kept": 212619,
+        "too_short": 2009,
+        "narrowband": 10,
+        "decode_error": 9
+      },
+      "wall_seconds": 1686.6
+    },
+    "hsvc_hindi": {
+      "source": "hsvc_hindi",
+      "clips": 14230,
+      "hours": 25.259,
+      "speakers": 2,
+      "shards": [
+        "v3_hsvc_hindi_000.bin",
+        "v3_hsvc_hindi_001.bin",
+        "v3_hsvc_hindi_002.bin",
+        "v3_hsvc_hindi_003.bin",
+        "v3_hsvc_hindi_004.bin",
+        "v3_hsvc_hindi_005.bin",
+        "v3_hsvc_hindi_006.bin",
+        "v3_hsvc_hindi_007.bin"
+      ],
+      "filter_stats": {
+        "kept": 14230,
+        "too_short": 3
+      },
+      "wall_seconds": 187.7
+    },
+    "hsvc_pt_br": {
+      "source": "hsvc_pt_br",
+      "clips": 4949,
+      "hours": 9.443,
+      "speakers": 1,
+      "shards": [
+        "v3_hsvc_pt_br_000.bin",
+        "v3_hsvc_pt_br_001.bin",
+        "v3_hsvc_pt_br_002.bin"
+      ],
+      "filter_stats": {
+        "kept": 4949,
+        "silent": 214,
+        "too_short": 29
+      },
+      "wall_seconds": 79.0
+    },
+    "hsvc_tamil": {
+      "source": "hsvc_tamil",
+      "clips": 8077,
+      "hours": 15.661,
+      "speakers": 2,
+      "shards": [
+        "v3_hsvc_tamil_000.bin",
+        "v3_hsvc_tamil_001.bin",
+        "v3_hsvc_tamil_002.bin",
+        "v3_hsvc_tamil_003.bin",
+        "v3_hsvc_tamil_004.bin"
+      ],
+      "filter_stats": {
+        "kept": 8077,
+        "too_short": 19,
+        "narrowband": 4797
+      },
+      "wall_seconds": 190.0
+    },
+    "hsvc_turkish": {
+      "source": "hsvc_turkish",
+      "clips": 13298,
+      "hours": 23.77,
+      "speakers": 1,
+      "shards": [
+        "v3_hsvc_turkish_000.bin",
+        "v3_hsvc_turkish_001.bin",
+        "v3_hsvc_turkish_002.bin",
+        "v3_hsvc_turkish_003.bin",
+        "v3_hsvc_turkish_004.bin",
+        "v3_hsvc_turkish_005.bin",
+        "v3_hsvc_turkish_006.bin",
+        "v3_hsvc_turkish_007.bin"
+      ],
+      "filter_stats": {
+        "kept": 13298,
+        "too_short": 29,
+        "silent": 11
+      },
+      "wall_seconds": 248.9
+    },
+    "hsvc_vietnamese": {
+      "source": "hsvc_vietnamese",
+      "clips": 9516,
+      "hours": 21.826,
+      "speakers": 1,
+      "shards": [
+        "v3_hsvc_vietnamese_000.bin",
+        "v3_hsvc_vietnamese_001.bin",
+        "v3_hsvc_vietnamese_002.bin",
+        "v3_hsvc_vietnamese_003.bin",
+        "v3_hsvc_vietnamese_004.bin",
+        "v3_hsvc_vietnamese_005.bin"
+      ],
+      "filter_stats": {
+        "kept": 9516,
+        "too_short": 2
+      },
+      "wall_seconds": 179.0
+    },
+    "langswap_ru_v3": {
+      "source": "langswap_ru_v3",
+      "clips": 10513,
+      "hours": 16.741,
+      "speakers": 3,
+      "shards": [
+        "v3_langswap_ru_v3_000.bin",
+        "v3_langswap_ru_v3_001.bin",
+        "v3_langswap_ru_v3_002.bin",
+        "v3_langswap_ru_v3_003.bin",
+        "v3_langswap_ru_v3_004.bin"
+      ],
+      "filter_stats": {
+        "too_short": 215,
+        "kept": 10513,
+        "silent": 1
+      },
+      "wall_seconds": 467.5
+    },
+    "lem_utau": {
+      "source": "lem_utau",
+      "clips": 9088,
+      "hours": 9.718,
+      "speakers": 1,
+      "shards": [
+        "v3_lem_utau_000.bin",
+        "v3_lem_utau_001.bin",
+        "v3_lem_utau_002.bin"
+      ],
+      "filter_stats": {
+        "kept": 9088,
+        "too_short": 1
+      },
+      "wall_seconds": 93.2
+    },
+    "nus48e": {
+      "source": "nus48e",
+      "clips": 1184,
+      "hours": 2.578,
+      "speakers": 12,
+      "shards": [
+        "v3_nus48e_000.bin"
+      ],
+      "filter_stats": {
+        "kept": 1184
+      },
+      "wall_seconds": 254.6
+    },
+    "ravdess_song": {
+      "source": "ravdess_song",
+      "clips": 1004,
+      "hours": 0.824,
+      "speakers": 23,
+      "shards": [
+        "v3_ravdess_song_000.bin"
+      ],
+      "filter_stats": {
+        "kept": 1004,
+        "silent": 8
+      },
+      "wall_seconds": 78.0
+    },
+    "csd": {
+      "source": "csd",
+      "clips": 1925,
+      "hours": 4.385,
+      "speakers": 1,
+      "shards": [
+        "v3_csd_000.bin",
+        "v3_csd_001.bin"
+      ],
+      "filter_stats": {
+        "kept": 1925,
+        "silent": 98,
+        "too_short": 8
+      },
+      "wall_seconds": 618.0
+    },
+    "cantoria": {
+      "source": "cantoria",
+      "clips": 952,
+      "hours": 1.919,
+      "speakers": 4,
+      "shards": [
+        "v3_cantoria_000.bin"
+      ],
+      "filter_stats": {
+        "kept": 952,
+        "silent": 90
+      },
+      "wall_seconds": 74.5
+    },
+    "lada": {
+      "source": "lada",
+      "clips": 7484,
+      "hours": 6.313,
+      "speakers": 1,
+      "shards": [
+        "v3_lada_000.bin",
+        "v3_lada_001.bin",
+        "v3_lada_002.bin"
+      ],
+      "filter_stats": {
+        "kept": 7484,
+        "too_short": 230,
+        "silent": 4
+      },
+      "wall_seconds": 766.3
+    },
+    "daps_cleanraw": {
+      "source": "daps_cleanraw",
+      "clips": 1901,
+      "hours": 4.312,
+      "speakers": 20,
+      "shards": [
+        "v3_daps_cleanraw_000.bin",
+        "v3_daps_cleanraw_001.bin"
+      ],
+      "filter_stats": {
+        "silent": 48,
+        "kept": 1901,
+        "too_short": 3
+      },
+      "wall_seconds": 239.4
+    },
+    "musdb18hq": {
+      "source": "musdb18hq",
+      "clips": 1499,
+      "hours": 3.046,
+      "speakers": 123,
+      "shards": [
+        "v3_musdb18hq_000.bin",
+        "v3_musdb18hq_001.bin"
+      ],
+      "filter_stats": {
+        "musdb_wet_stereo": 1306,
+        "musdb_low_rms": 845,
+        "kept": 1499,
+        "musdb_bleed_p10": 139,
+        "too_short": 28
+      },
+      "wall_seconds": 794.4
+    }
+  },
+  "excluded_sources": {
+    "dagstuhl": {
+      "source": "Zenodo 4618287 (DagstuhlChoirSet_V1.2.3.zip)",
+      "reason": "Archive contains only audio_wav_22050_mono (22050 Hz); rejected 100% by strict >=44100 Hz filter."
+    }
+  },
+  "smoke_test_passed_clips": 15,
+  "assemble_wall_seconds": 65.3
+}

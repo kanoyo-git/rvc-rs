@@ -1,0 +1,7829 @@
+{
+  "ckpt": "/home/kanoyo/rvc_cfm_work/runs/ablation_ftv3_full/artist_nvc2.pt",
+  "pretrain": "/home/kanoyo/\u041f\u0440\u043e\u0435\u043a\u0442\u044b/gem-rvc-rs/assets/pretrained_nvc2/ckpt_60000.pt",
+  "infer_peak_vram_mb": 1204.5,
+  "silence_2s_db": {
+    "pref08": -88.09,
+    "self08": -88.09,
+    "dry": -88.09,
+    "pc25": -103.9
+  },
+  "scen1_core_tracks": {
+    "summary": {
+      "ecapa_tgt": 0.54208,
+      "ecapa_src": 0.23055,
+      "ecapa_margin": 0.31154,
+      "cents": 6.63403,
+      "over100_pct": 2.49403,
+      "voicing_err_pct": 2.67685,
+      "bw_hz": 16024.3,
+      "silence": -46.2846,
+      "silence6k": -67.6496,
+      "voice6k": -22.6075,
+      "sibil": -11.74817,
+      "hiss90": 3.90567,
+      "harmonicity": 0.98757,
+      "off1800": -27.88317,
+      "rel1800": -11.5395,
+      "off4300": -33.5575,
+      "rel4300": -5.88767,
+      "off8000": -29.49417,
+      "rel8000": -4.00817,
+      "lv16000": -43.10767,
+      "hiss_py": {
+        "vowel": {
+          "total_frames": 7276,
+          "mean_floor_delta_db": [
+            -2.576,
+            -3.087,
+            -0.283,
+            0.205
+          ],
+          "mean_band_delta_db": [
+            -2.628,
+            -3.097,
+            -0.794,
+            0.159
+          ]
+        },
+        "sibilant": {
+          "total_frames": 1256,
+          "mean_floor_delta_db": [
+            -4.804,
+            0.005,
+            2.306,
+            2.884
+          ],
+          "mean_band_delta_db": [
+            -5.161,
+            -0.104,
+            2.258,
+            2.87
+          ]
+        },
+        "breath": {
+          "total_frames": 445,
+          "mean_floor_delta_db": [
+            -1.687,
+            1.62,
+            0.044,
+            -0.061
+          ],
+          "mean_band_delta_db": [
+            -1.832,
+            1.492,
+            -0.079,
+            -0.022
+          ]
+        },
+        "pause": {
+          "total_frames": 739,
+          "mean_floor_delta_db": [
+            4.487,
+            2.885,
+            -2.435,
+            -5.471
+          ],
+          "mean_band_delta_db": [
+            4.177,
+            2.087,
+            -3.282,
+            -5.82
+          ]
+        }
+      },
+      "mean_rtf": 0.042,
+      "mel_bias_db": {
+        "n_voiced_active_frames": 12760,
+        "0_1k": 0.2878,
+        "1_4k": -0.3667,
+        "4_6k": -3.701,
+        "6_8k": -3.3709,
+        "8_12k": -0.6417,
+        "12_16k": 1.5811
+      }
+    },
+    "per_track": {
+      "alive": {
+        "ecapa_tgt": 0.70104,
+        "ecapa_src": 0.19437,
+        "ecapa_margin": 0.50667,
+        "cents": 7.3957,
+        "over100_pct": 2.2719,
+        "voicing_err_pct": 4.3985,
+        "bw_hz": 16871.3,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -23.922,
+        "sibil": -7.114,
+        "hiss90": 9.835,
+        "harmonicity": 0.98377,
+        "lv16000": -43.06,
+        "off1800": -25.594,
+        "rel1800": -8.094,
+        "off4300": -33.2,
+        "rel4300": -3.99,
+        "off8000": -29.327,
+        "rel8000": -3.299,
+        "hiss_floor_delta_db": {
+          "vowel": [
+            -1.007,
+            -1.001,
+            1.991,
+            8.681
+          ],
+          "sibilant": [
+            -4.545,
+            -1.009,
+            3.134,
+            6.3
+          ],
+          "breath": null,
+          "pause": null
+        },
+        "hiss_band_delta_db": {
+          "vowel": [
+            -1.883,
+            -1.635,
+            1.055,
+            8.528
+          ],
+          "sibilant": [
+            -4.616,
+            -1.112,
+            3.116,
+            6.392
+          ],
+          "breath": null,
+          "pause": null
+        }
+      },
+      "glock": {
+        "ecapa_tgt": 0.78579,
+        "ecapa_src": 0.08384,
+        "ecapa_margin": 0.70195,
+        "cents": 9.6328,
+        "over100_pct": 0.943,
+        "voicing_err_pct": 1.866,
+        "bw_hz": 13350.6,
+        "silence": -46.022,
+        "silence6k": -67.098,
+        "voice6k": -27.209,
+        "sibil": -13.462,
+        "hiss90": 3.958,
+        "harmonicity": 0.98311,
+        "lv16000": -47.516,
+        "off1800": -27.493,
+        "rel1800": -6.852,
+        "off4300": -36.321,
+        "rel4300": -3.754,
+        "off8000": -31.726,
+        "rel8000": -3.136,
+        "hiss_floor_delta_db": {
+          "vowel": [
+            -4.944,
+            -6.74,
+            -4.341,
+            1.372
+          ],
+          "sibilant": [
+            -4.087,
+            0.418,
+            6.054,
+            11.731
+          ],
+          "breath": [
+            -1.926,
+            0.78,
+            0.145,
+            4.493
+          ],
+          "pause": [
+            12.391,
+            15.83,
+            10.486,
+            16.315
+          ]
+        },
+        "hiss_band_delta_db": {
+          "vowel": [
+            -3.687,
+            -6.654,
+            -4.428,
+            1.416
+          ],
+          "sibilant": [
+            -4.2,
+            0.278,
+            6.002,
+            11.555
+          ],
+          "breath": [
+            -2.007,
+            0.622,
+            -0.001,
+            4.402
+          ],
+          "pause": [
+            12.569,
+            15.503,
+            10.473,
+            15.769
+          ]
+        }
+      },
+      "toxis": {
+        "ecapa_tgt": 0.39717,
+        "ecapa_src": 0.23134,
+        "ecapa_margin": 0.16584,
+        "cents": 3.6618,
+        "over100_pct": 1.2624,
+        "voicing_err_pct": 1.5661,
+        "bw_hz": 15288.6,
+        "silence": -42.55,
+        "silence6k": -57.071,
+        "voice6k": -20.033,
+        "sibil": -11.987,
+        "hiss90": 6.11,
+        "harmonicity": 0.99696,
+        "lv16000": -42.017,
+        "off1800": -31.675,
+        "rel1800": -19.468,
+        "off4300": -33.599,
+        "rel4300": -10.667,
+        "off8000": -29.233,
+        "rel8000": -6.176,
+        "hiss_floor_delta_db": {
+          "vowel": [
+            4.266,
+            0.426,
+            -5.635,
+            -11.249
+          ],
+          "sibilant": [
+            -2.659,
+            5.664,
+            1.877,
+            -4.36
+          ],
+          "breath": [
+            1.026,
+            5.002,
+            -4.568,
+            -10.554
+          ],
+          "pause": [
+            3.227,
+            -0.396,
+            -5.516,
+            -11.744
+          ]
+        },
+        "hiss_band_delta_db": {
+          "vowel": [
+            4.07,
+            2.247,
+            -6.291,
+            -11.559
+          ],
+          "sibilant": [
+            -4.152,
+            5.376,
+            1.688,
+            -4.437
+          ],
+          "breath": [
+            0.776,
+            4.876,
+            -4.902,
+            -10.573
+          ],
+          "pause": [
+            2.663,
+            -1.624,
+            -7.817,
+            -12.267
+          ]
+        }
+      },
+      "vocal3": {
+        "ecapa_tgt": 0.40022,
+        "ecapa_src": 0.23543,
+        "ecapa_margin": 0.16479,
+        "cents": 5.31,
+        "over100_pct": 2.9801,
+        "voicing_err_pct": 1.866,
+        "bw_hz": 17764.9,
+        "silence": -50.881,
+        "silence6k": -86.998,
+        "voice6k": -19.462,
+        "sibil": -11.943,
+        "hiss90": -0.437,
+        "harmonicity": 0.98716,
+        "lv16000": -40.489,
+        "off1800": -26.045,
+        "rel1800": -13.291,
+        "off4300": -31.89,
+        "rel4300": -6.457,
+        "off8000": -27.13,
+        "rel8000": -4.118,
+        "hiss_floor_delta_db": {
+          "vowel": [
+            -5.929,
+            -4.491,
+            3.456,
+            1.251
+          ],
+          "sibilant": [
+            -7.711,
+            -3.418,
+            -0.241,
+            1.689
+          ],
+          "breath": [
+            -2.965,
+            0.682,
+            1.164,
+            1.075
+          ],
+          "pause": [
+            -2.923,
+            -1.185,
+            2.047,
+            -0.236
+          ]
+        },
+        "hiss_band_delta_db": {
+          "vowel": [
+            -5.961,
+            -4.636,
+            3.221,
+            1.42
+          ],
+          "sibilant": [
+            -7.82,
+            -3.457,
+            -0.286,
+            1.697
+          ],
+          "breath": [
+            -3.093,
+            0.659,
+            0.972,
+            1.195
+          ],
+          "pause": [
+            -2.903,
+            -1.35,
+            1.565,
+            -0.448
+          ]
+        }
+      },
+      "dripoholic": {
+        "ecapa_tgt": 0.36426,
+        "ecapa_src": 0.30746,
+        "ecapa_margin": 0.0568,
+        "cents": 7.5617,
+        "over100_pct": 6.351,
+        "voicing_err_pct": 2.999,
+        "bw_hz": 17603.4,
+        "silence": -46.877,
+        "silence6k": -67.071,
+        "voice6k": -19.293,
+        "sibil": -13.078,
+        "hiss90": 0.131,
+        "harmonicity": 0.97963,
+        "lv16000": -38.895,
+        "off1800": -25.007,
+        "rel1800": -8.844,
+        "off4300": -30.295,
+        "rel4300": -4.447,
+        "off8000": -26.377,
+        "rel8000": -3.517,
+        "hiss_floor_delta_db": {
+          "vowel": [
+            -5.28,
+            -3.265,
+            -0.024,
+            -4.435
+          ],
+          "sibilant": [
+            -6.758,
+            -1.094,
+            1.548,
+            -1.692
+          ],
+          "breath": [
+            -5.906,
+            -1.883,
+            0.823,
+            -0.018
+          ],
+          "pause": [
+            -7.024,
+            -7.726,
+            -10.789,
+            -21.548
+          ]
+        },
+        "hiss_band_delta_db": {
+          "vowel": [
+            -5.142,
+            -3.727,
+            -0.37,
+            -4.155
+          ],
+          "sibilant": [
+            -6.946,
+            -1.115,
+            1.582,
+            -1.665
+          ],
+          "breath": [
+            -5.977,
+            -2.008,
+            0.887,
+            0.112
+          ],
+          "pause": [
+            -5.912,
+            -8.703,
+            -12.047,
+            -21.865
+          ]
+        }
+      },
+      "vocal4": {
+        "ecapa_tgt": 0.60403,
+        "ecapa_src": 0.33086,
+        "ecapa_margin": 0.27317,
+        "cents": 6.2422,
+        "over100_pct": 1.1558,
+        "voicing_err_pct": 3.3655,
+        "bw_hz": 15267.0,
+        "silence": -45.093,
+        "silence6k": -60.01,
+        "voice6k": -25.726,
+        "sibil": -12.905,
+        "hiss90": 3.837,
+        "harmonicity": 0.99481,
+        "lv16000": -46.669,
+        "off1800": -31.485,
+        "rel1800": -12.688,
+        "off4300": -36.04,
+        "rel4300": -6.011,
+        "off8000": -33.172,
+        "rel8000": -3.803,
+        "hiss_floor_delta_db": {
+          "vowel": [
+            -2.56,
+            -3.454,
+            2.857,
+            5.61
+          ],
+          "sibilant": [
+            -3.065,
+            -0.53,
+            1.462,
+            3.634
+          ],
+          "breath": [
+            1.334,
+            3.519,
+            2.654,
+            4.698
+          ],
+          "pause": [
+            16.766,
+            7.903,
+            -8.403,
+            -10.142
+          ]
+        },
+        "hiss_band_delta_db": {
+          "vowel": [
+            -3.166,
+            -4.178,
+            2.052,
+            5.301
+          ],
+          "sibilant": [
+            -3.232,
+            -0.592,
+            1.448,
+            3.679
+          ],
+          "breath": [
+            1.141,
+            3.31,
+            2.648,
+            4.752
+          ],
+          "pause": [
+            14.468,
+            6.607,
+            -8.586,
+            -10.291
+          ]
+        }
+      }
+    },
+    "source_acoustic_diagnosis": {
+      "alive": {
+        "f0_med_hz": 177.31,
+        "f0_iqr_hz": 31.44,
+        "voiced_pct": 90.44,
+        "active_rms": 0.1423,
+        "pause_db_rel_act": null,
+        "sibilant_pct_of_act": 16.86,
+        "bw40_median_hz": 15977.6,
+        "src_to_lovern": 0.23945
+      },
+      "glock": {
+        "f0_med_hz": 153.17,
+        "f0_iqr_hz": 17.37,
+        "voiced_pct": 85.37,
+        "active_rms": 0.1803,
+        "pause_db_rel_act": -42.7,
+        "sibilant_pct_of_act": 18.41,
+        "bw40_median_hz": 13888.9,
+        "src_to_lovern": 0.16128
+      },
+      "toxis": {
+        "f0_med_hz": 277.26,
+        "f0_iqr_hz": 143.28,
+        "voiced_pct": 74.31,
+        "active_rms": 0.1231,
+        "pause_db_rel_act": -38.97,
+        "sibilant_pct_of_act": 36.92,
+        "bw40_median_hz": 18658.5,
+        "src_to_lovern": 0.00091
+      },
+      "vocal3": {
+        "f0_med_hz": 261.77,
+        "f0_iqr_hz": 44.07,
+        "voiced_pct": 70.68,
+        "active_rms": 0.1116,
+        "pause_db_rel_act": -45.35,
+        "sibilant_pct_of_act": 70.67,
+        "bw40_median_hz": 17711.1,
+        "src_to_lovern": 0.2553
+      },
+      "dripoholic": {
+        "f0_med_hz": 246.72,
+        "f0_iqr_hz": 134.69,
+        "voiced_pct": 89.57,
+        "active_rms": 0.1413,
+        "pause_db_rel_act": -39.21,
+        "sibilant_pct_of_act": 62.37,
+        "bw40_median_hz": 20531.9,
+        "src_to_lovern": 0.31073
+      },
+      "vocal4": {
+        "f0_med_hz": 216.22,
+        "f0_iqr_hz": 34.92,
+        "voiced_pct": 83.74,
+        "active_rms": 0.1136,
+        "pause_db_rel_act": -37.98,
+        "sibilant_pct_of_act": 23.09,
+        "bw40_median_hz": 14405.7,
+        "src_to_lovern": 0.20158
+      }
+    }
+  },
+  "scen2_uploaded_track": {
+    "active_6s_starts": [
+      18,
+      24,
+      30,
+      72,
+      78,
+      84
+    ],
+    "nsf24": {
+      "runtime_s": 4.447,
+      "rtf": 0.0415,
+      "intro_0_10s_db": -84.29,
+      "ecapa_tgt": 0.60844,
+      "ecapa_src": 0.29066,
+      "ecapa_margin": 0.31778,
+      "cents": 5.8092,
+      "over100_pct": 1.1957,
+      "harmonicity": 0.99564,
+      "bw_hz": 15665.4,
+      "sibilant_delta_db": [
+        -3.55,
+        -1.45,
+        1.977,
+        4.262
+      ],
+      "pause_band_dbfs": [
+        -92.863,
+        -95.755,
+        -99.214,
+        -101.794
+      ]
+    },
+    "pc25": {
+      "runtime_s": 4.403,
+      "rtf": 0.0411,
+      "intro_0_10s_db": -137.72,
+      "ecapa_tgt": 0.59468,
+      "ecapa_src": 0.29168,
+      "ecapa_margin": 0.303,
+      "cents": 5.8506,
+      "over100_pct": 1.2265,
+      "harmonicity": 0.99579,
+      "bw_hz": 15525.4,
+      "sibilant_delta_db": [
+        -3.589,
+        -2.102,
+        1.669,
+        4.103
+      ],
+      "pause_band_dbfs": [
+        -93.113,
+        -95.756,
+        -99.296,
+        -101.106
+      ]
+    }
+  },
+  "scen3_extreme_pitch_shifts": {
+    "nsf24": {
+      "-12st": {
+        "alive": {
+          "ecapa_tgt": 0.80377,
+          "ecapa_src": 0.17572,
+          "ecapa_margin": 0.62805,
+          "cents": 10.4639,
+          "over100_pct": 2.8539,
+          "voicing_err_pct": 5.898,
+          "bw_hz": 16332.9,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -24.926,
+          "sibil": -6.377,
+          "hiss90": 8.589,
+          "harmonicity": 0.86643,
+          "lv16000": -46.739,
+          "off1800": -19.859,
+          "rel1800": -4.293,
+          "off4300": -31.09,
+          "rel4300": -3.186,
+          "off8000": -29.41,
+          "rel8000": -3.024,
+          "out_voiced_pct": 92.94,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.0866,
+          "out_peak": 0.662,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                0.453,
+                0.215,
+                0.153,
+                4.413
+              ],
+              "band_delta_db": [
+                -2.457,
+                -0.737,
+                -0.803,
+                4.325
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                0.126,
+                0.824,
+                2.967,
+                3.454
+              ],
+              "band_delta_db": [
+                0.025,
+                0.716,
+                2.913,
+                3.499
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "vocal4": {
+          "ecapa_tgt": 0.81409,
+          "ecapa_src": 0.13353,
+          "ecapa_margin": 0.68056,
+          "cents": 9.1915,
+          "over100_pct": 1.7699,
+          "voicing_err_pct": 3.5988,
+          "bw_hz": 13339.8,
+          "silence": -41.433,
+          "silence6k": -56.846,
+          "voice6k": -29.131,
+          "sibil": -13.545,
+          "hiss90": 1.603,
+          "harmonicity": 0.93277,
+          "lv16000": -51.163,
+          "off1800": -25.051,
+          "rel1800": -5.223,
+          "off4300": -35.794,
+          "rel4300": -3.289,
+          "off8000": -34.366,
+          "rel8000": -3.09,
+          "out_voiced_pct": 85.54,
+          "src_voiced_pct": 83.74,
+          "out_rms": 0.1076,
+          "out_peak": 0.7082,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1898,
+              "floor_delta_db": [
+                -4.096,
+                -4.284,
+                -0.014,
+                0.009
+              ],
+              "band_delta_db": [
+                -7.539,
+                -6.051,
+                -0.839,
+                -0.344
+              ]
+            },
+            "sibilant": {
+              "frames": 249,
+              "floor_delta_db": [
+                -1.144,
+                -0.664,
+                -0.624,
+                -1.087
+              ],
+              "band_delta_db": [
+                -1.286,
+                -0.714,
+                -0.618,
+                -1.076
+              ]
+            },
+            "breath": {
+              "frames": 56,
+              "floor_delta_db": [
+                2.052,
+                3.868,
+                1.79,
+                -0.03
+              ],
+              "band_delta_db": [
+                1.905,
+                3.681,
+                1.839,
+                0.17
+              ]
+            },
+            "pause": {
+              "frames": 20,
+              "floor_delta_db": [
+                21.178,
+                10.399,
+                -6.026,
+                -7.371
+              ],
+              "band_delta_db": [
+                19.127,
+                9.152,
+                -6.209,
+                -7.619
+              ]
+            }
+          }
+        },
+        "lovern_held2_mean": {
+          "ecapa_tgt": 0.7204,
+          "cents": 13.0845,
+          "over100_pct": 15.4762,
+          "voicing_err_pct": 15.4743,
+          "harmonicity": 0.704,
+          "bw_hz": 13899.65,
+          "hiss90": 7.6045,
+          "off1800": -15.791,
+          "off4300": -33.645,
+          "off8000": -28.076
+        }
+      },
+      "-6st": {
+        "alive": {
+          "ecapa_tgt": 0.78847,
+          "ecapa_src": 0.19393,
+          "ecapa_margin": 0.59453,
+          "cents": 8.3536,
+          "over100_pct": 2.2131,
+          "voicing_err_pct": 5.2316,
+          "bw_hz": 16472.9,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -24.164,
+          "sibil": -6.966,
+          "hiss90": 8.952,
+          "harmonicity": 0.95996,
+          "lv16000": -45.039,
+          "off1800": -24.113,
+          "rel1800": -5.981,
+          "off4300": -31.092,
+          "rel4300": -3.545,
+          "off8000": -29.543,
+          "rel8000": -3.14,
+          "out_voiced_pct": 92.47,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.1249,
+          "out_peak": 0.8435,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                -0.248,
+                -0.965,
+                0.425,
+                5.95
+              ],
+              "band_delta_db": [
+                -2.395,
+                -1.845,
+                -0.549,
+                5.782
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                -2.137,
+                -0.681,
+                2.34,
+                4.801
+              ],
+              "band_delta_db": [
+                -2.244,
+                -0.777,
+                2.345,
+                4.825
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "vocal4": {
+          "ecapa_tgt": 0.76904,
+          "ecapa_src": 0.20373,
+          "ecapa_margin": 0.56531,
+          "cents": 7.7511,
+          "over100_pct": 1.444,
+          "voicing_err_pct": 3.2989,
+          "bw_hz": 13824.3,
+          "silence": -44.555,
+          "silence6k": -59.476,
+          "voice6k": -28.844,
+          "sibil": -13.071,
+          "hiss90": 1.173,
+          "harmonicity": 0.98682,
+          "lv16000": -49.929,
+          "off1800": -29.706,
+          "rel1800": -8.031,
+          "off4300": -37.649,
+          "rel4300": -4.145,
+          "off8000": -33.412,
+          "rel8000": -3.207,
+          "out_voiced_pct": 85.7,
+          "src_voiced_pct": 83.74,
+          "out_rms": 0.1499,
+          "out_peak": 0.8842,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1898,
+              "floor_delta_db": [
+                -4.723,
+                -4.073,
+                1.922,
+                2.514
+              ],
+              "band_delta_db": [
+                -7.197,
+                -5.697,
+                1.089,
+                2.181
+              ]
+            },
+            "sibilant": {
+              "frames": 249,
+              "floor_delta_db": [
+                -2.497,
+                -0.433,
+                1.06,
+                1.181
+              ],
+              "band_delta_db": [
+                -2.632,
+                -0.5,
+                1.055,
+                1.157
+              ]
+            },
+            "breath": {
+              "frames": 56,
+              "floor_delta_db": [
+                0.947,
+                3.542,
+                2.542,
+                2.135
+              ],
+              "band_delta_db": [
+                0.73,
+                3.381,
+                2.524,
+                2.248
+              ]
+            },
+            "pause": {
+              "frames": 20,
+              "floor_delta_db": [
+                18.054,
+                7.658,
+                -7.47,
+                -9.479
+              ],
+              "band_delta_db": [
+                15.832,
+                6.356,
+                -7.653,
+                -9.628
+              ]
+            }
+          }
+        },
+        "lovern_held2_mean": {
+          "ecapa_tgt": 0.7733,
+          "cents": 6.0245,
+          "over100_pct": 1.8656,
+          "voicing_err_pct": 3.4942,
+          "harmonicity": 0.867,
+          "bw_hz": 12026.3,
+          "hiss90": 4.77,
+          "off1800": -20.8615,
+          "off4300": -35.3715,
+          "off8000": -33.672
+        }
+      },
+      "+6st": {
+        "alive": {
+          "ecapa_tgt": 0.52841,
+          "ecapa_src": 0.1529,
+          "ecapa_margin": 0.37551,
+          "cents": 6.3838,
+          "over100_pct": 2.961,
+          "voicing_err_pct": 4.5985,
+          "bw_hz": 17915.6,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -20.27,
+          "sibil": -6.18,
+          "hiss90": 12.799,
+          "harmonicity": 0.98584,
+          "lv16000": -39.27,
+          "off1800": -24.074,
+          "rel1800": -11.723,
+          "off4300": -30.421,
+          "rel4300": -5.067,
+          "off8000": -27.308,
+          "rel8000": -3.559,
+          "out_voiced_pct": 91.97,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.1346,
+          "out_peak": 0.9013,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                1.971,
+                0.285,
+                4.349,
+                11.138
+              ],
+              "band_delta_db": [
+                1.815,
+                0.181,
+                3.421,
+                11.172
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                -2.949,
+                -0.508,
+                4.373,
+                8.377
+              ],
+              "band_delta_db": [
+                -3.051,
+                -0.601,
+                4.347,
+                8.421
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "vocal4": {
+          "ecapa_tgt": 0.39263,
+          "ecapa_src": 0.26104,
+          "ecapa_margin": 0.13159,
+          "cents": 5.3537,
+          "over100_pct": 1.3205,
+          "voicing_err_pct": 3.4655,
+          "bw_hz": 15353.2,
+          "silence": -43.946,
+          "silence6k": -56.904,
+          "voice6k": -24.026,
+          "sibil": -12.115,
+          "hiss90": 4.752,
+          "harmonicity": 0.99618,
+          "lv16000": -45.903,
+          "off1800": -30.792,
+          "rel1800": -16.537,
+          "off4300": -36.328,
+          "rel4300": -8.685,
+          "off8000": -31.236,
+          "rel8000": -4.352,
+          "out_voiced_pct": 86.27,
+          "src_voiced_pct": 83.74,
+          "out_rms": 0.1377,
+          "out_peak": 0.902,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1898,
+              "floor_delta_db": [
+                -0.936,
+                -1.535,
+                4.308,
+                5.869
+              ],
+              "band_delta_db": [
+                0.154,
+                -1.743,
+                3.547,
+                5.738
+              ]
+            },
+            "sibilant": {
+              "frames": 249,
+              "floor_delta_db": [
+                -2.121,
+                0.224,
+                2.167,
+                3.34
+              ],
+              "band_delta_db": [
+                -2.24,
+                0.199,
+                2.146,
+                3.431
+              ]
+            },
+            "breath": {
+              "frames": 56,
+              "floor_delta_db": [
+                2.699,
+                4.287,
+                3.275,
+                4.892
+              ],
+              "band_delta_db": [
+                2.542,
+                4.099,
+                3.262,
+                4.952
+              ]
+            },
+            "pause": {
+              "frames": 20,
+              "floor_delta_db": [
+                19.303,
+                9.946,
+                -5.719,
+                -7.409
+              ],
+              "band_delta_db": [
+                16.881,
+                8.676,
+                -5.902,
+                -7.643
+              ]
+            }
+          }
+        },
+        "lovern_held2_mean": {
+          "ecapa_tgt": 0.7267,
+          "cents": 5.8819,
+          "over100_pct": 0.9622,
+          "voicing_err_pct": 2.995,
+          "harmonicity": 0.9945,
+          "bw_hz": 11913.25,
+          "hiss90": 4.4265,
+          "off1800": -30.661,
+          "off4300": -40.071,
+          "off8000": -32.9715
+        }
+      },
+      "+12st": {
+        "alive": {
+          "ecapa_tgt": 0.22316,
+          "ecapa_src": 0.13167,
+          "ecapa_margin": 0.09148,
+          "cents": 6.3374,
+          "over100_pct": 2.3379,
+          "voicing_err_pct": 4.5985,
+          "bw_hz": 16806.7,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -18.557,
+          "sibil": -6.665,
+          "hiss90": 15.203,
+          "harmonicity": 0.99264,
+          "lv16000": -38.966,
+          "off1800": -27.301,
+          "rel1800": -15.678,
+          "off4300": -29.109,
+          "rel4300": -7.649,
+          "off8000": -26.541,
+          "rel8000": -4.019,
+          "out_voiced_pct": 90.9,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.1501,
+          "out_peak": 0.9266,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                3.258,
+                1.472,
+                4.413,
+                9.872
+              ],
+              "band_delta_db": [
+                4.477,
+                1.903,
+                3.542,
+                10.0
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                -3.316,
+                -0.951,
+                3.375,
+                6.771
+              ],
+              "band_delta_db": [
+                -3.394,
+                -1.038,
+                3.427,
+                6.763
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "vocal4": {
+          "ecapa_tgt": 0.19177,
+          "ecapa_src": 0.23116,
+          "ecapa_margin": -0.03938,
+          "cents": 5.7741,
+          "over100_pct": 1.7437,
+          "voicing_err_pct": 4.4319,
+          "bw_hz": 15256.3,
+          "silence": -44.282,
+          "silence6k": -58.035,
+          "voice6k": -20.792,
+          "sibil": -12.204,
+          "hiss90": 8.376,
+          "harmonicity": 0.99595,
+          "lv16000": -40.575,
+          "off1800": -31.726,
+          "rel1800": -17.128,
+          "off4300": -31.724,
+          "rel4300": -10.262,
+          "off8000": -29.122,
+          "rel8000": -4.905,
+          "out_voiced_pct": 85.04,
+          "src_voiced_pct": 83.74,
+          "out_rms": 0.1326,
+          "out_peak": 0.8845,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1898,
+              "floor_delta_db": [
+                1.151,
+                0.02,
+                5.944,
+                8.569
+              ],
+              "band_delta_db": [
+                3.094,
+                0.316,
+                5.293,
+                8.471
+              ]
+            },
+            "sibilant": {
+              "frames": 249,
+              "floor_delta_db": [
+                -2.394,
+                -0.385,
+                1.824,
+                4.356
+              ],
+              "band_delta_db": [
+                -2.509,
+                -0.396,
+                1.816,
+                4.389
+              ]
+            },
+            "breath": {
+              "frames": 56,
+              "floor_delta_db": [
+                2.027,
+                4.323,
+                4.167,
+                5.612
+              ],
+              "band_delta_db": [
+                1.841,
+                4.132,
+                4.175,
+                5.727
+              ]
+            },
+            "pause": {
+              "frames": 20,
+              "floor_delta_db": [
+                19.771,
+                9.105,
+                -7.022,
+                -9.952
+              ],
+              "band_delta_db": [
+                17.16,
+                7.862,
+                -7.168,
+                -10.183
+              ]
+            }
+          }
+        },
+        "lovern_held2_mean": {
+          "ecapa_tgt": 0.5933,
+          "cents": 4.4485,
+          "over100_pct": 0.9704,
+          "voicing_err_pct": 2.4127,
+          "harmonicity": 0.9951,
+          "bw_hz": 13937.35,
+          "hiss90": 9.792,
+          "off1800": -29.512,
+          "off4300": -35.133,
+          "off8000": -29.906
+        }
+      }
+    },
+    "pc25": {
+      "-12st": {
+        "alive": {
+          "ecapa_tgt": 0.79933,
+          "ecapa_src": 0.15301,
+          "ecapa_margin": 0.64632,
+          "cents": 11.1072,
+          "over100_pct": 4.3395,
+          "voicing_err_pct": 7.0976,
+          "bw_hz": 15708.5,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -25.59,
+          "sibil": -7.337,
+          "hiss90": 7.564,
+          "harmonicity": 0.87405,
+          "lv16000": -44.848,
+          "off1800": -20.955,
+          "rel1800": -4.484,
+          "off4300": -32.433,
+          "rel4300": -3.256,
+          "off8000": -30.284,
+          "rel8000": -3.059,
+          "out_voiced_pct": 90.2,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.0953,
+          "out_peak": 0.6418,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                -0.874,
+                -1.108,
+                -1.252,
+                5.275
+              ],
+              "band_delta_db": [
+                -3.786,
+                -2.114,
+                -2.223,
+                5.05
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                -1.06,
+                -0.532,
+                1.592,
+                3.437
+              ],
+              "band_delta_db": [
+                -1.155,
+                -0.648,
+                1.586,
+                3.428
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "vocal4": {
+          "ecapa_tgt": 0.80124,
+          "ecapa_src": 0.14706,
+          "ecapa_margin": 0.65418,
+          "cents": 8.3816,
+          "over100_pct": 2.2321,
+          "voicing_err_pct": 4.1986,
+          "bw_hz": 13458.3,
+          "silence": -41.361,
+          "silence6k": -56.994,
+          "voice6k": -28.907,
+          "sibil": -13.557,
+          "hiss90": 1.435,
+          "harmonicity": 0.9291,
+          "lv16000": -47.52,
+          "off1800": -25.309,
+          "rel1800": -5.319,
+          "off4300": -35.767,
+          "rel4300": -3.343,
+          "off8000": -34.435,
+          "rel8000": -3.176,
+          "out_voiced_pct": 84.67,
+          "src_voiced_pct": 83.74,
+          "out_rms": 0.1072,
+          "out_peak": 0.6854,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1898,
+              "floor_delta_db": [
+                -4.533,
+                -4.271,
+                -0.383,
+                2.886
+              ],
+              "band_delta_db": [
+                -8.045,
+                -6.041,
+                -1.198,
+                2.534
+              ]
+            },
+            "sibilant": {
+              "frames": 249,
+              "floor_delta_db": [
+                -1.284,
+                -1.038,
+                -0.685,
+                -0.599
+              ],
+              "band_delta_db": [
+                -1.409,
+                -1.067,
+                -0.695,
+                -0.644
+              ]
+            },
+            "breath": {
+              "frames": 56,
+              "floor_delta_db": [
+                1.908,
+                3.535,
+                1.854,
+                1.119
+              ],
+              "band_delta_db": [
+                1.69,
+                3.312,
+                1.828,
+                1.149
+              ]
+            },
+            "pause": {
+              "frames": 20,
+              "floor_delta_db": [
+                21.212,
+                10.071,
+                -6.312,
+                -6.397
+              ],
+              "band_delta_db": [
+                18.497,
+                8.779,
+                -6.48,
+                -6.639
+              ]
+            }
+          }
+        },
+        "lovern_held2_mean": {
+          "ecapa_tgt": 0.7614,
+          "cents": 1186.3469,
+          "over100_pct": 63.9579,
+          "voicing_err_pct": 7.3212,
+          "harmonicity": 0.7424,
+          "bw_hz": 13474.4,
+          "hiss90": 4.911,
+          "off1800": -17.374,
+          "off4300": -35.508,
+          "off8000": -31.65
+        }
+      },
+      "-6st": {
+        "alive": {
+          "ecapa_tgt": 0.77674,
+          "ecapa_src": 0.21309,
+          "ecapa_margin": 0.56365,
+          "cents": 8.1669,
+          "over100_pct": 2.2205,
+          "voicing_err_pct": 5.7314,
+          "bw_hz": 16860.5,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -24.427,
+          "sibil": -7.068,
+          "hiss90": 8.902,
+          "harmonicity": 0.96243,
+          "lv16000": -41.671,
+          "off1800": -24.467,
+          "rel1800": -6.492,
+          "off4300": -31.355,
+          "rel4300": -3.605,
+          "off8000": -29.94,
+          "rel8000": -3.182,
+          "out_voiced_pct": 92.37,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.1236,
+          "out_peak": 0.7866,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                -0.511,
+                -1.255,
+                0.062,
+                7.972
+              ],
+              "band_delta_db": [
+                -2.654,
+                -2.169,
+                -0.808,
+                7.793
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                -2.037,
+                -0.914,
+                2.271,
+                5.544
+              ],
+              "band_delta_db": [
+                -2.145,
+                -1.029,
+                2.255,
+                5.531
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "vocal4": {
+          "ecapa_tgt": 0.74521,
+          "ecapa_src": 0.20535,
+          "ecapa_margin": 0.53986,
+          "cents": 7.4599,
+          "over100_pct": 1.4836,
+          "voicing_err_pct": 3.5655,
+          "bw_hz": 15417.8,
+          "silence": -44.283,
+          "silence6k": -58.967,
+          "voice6k": -28.961,
+          "sibil": -12.994,
+          "hiss90": 1.348,
+          "harmonicity": 0.98721,
+          "lv16000": -45.327,
+          "off1800": -29.936,
+          "rel1800": -8.671,
+          "off4300": -37.885,
+          "rel4300": -4.303,
+          "off8000": -33.69,
+          "rel8000": -3.297,
+          "out_voiced_pct": 86.04,
+          "src_voiced_pct": 83.74,
+          "out_rms": 0.1461,
+          "out_peak": 0.8296,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1898,
+              "floor_delta_db": [
+                -4.753,
+                -4.123,
+                1.683,
+                4.885
+              ],
+              "band_delta_db": [
+                -7.351,
+                -5.727,
+                0.923,
+                4.569
+              ]
+            },
+            "sibilant": {
+              "frames": 249,
+              "floor_delta_db": [
+                -2.059,
+                -0.628,
+                1.132,
+                1.477
+              ],
+              "band_delta_db": [
+                -2.224,
+                -0.672,
+                1.149,
+                1.448
+              ]
+            },
+            "breath": {
+              "frames": 56,
+              "floor_delta_db": [
+                1.235,
+                3.489,
+                2.704,
+                2.45
+              ],
+              "band_delta_db": [
+                1.032,
+                3.266,
+                2.68,
+                2.494
+              ]
+            },
+            "pause": {
+              "frames": 20,
+              "floor_delta_db": [
+                18.585,
+                7.758,
+                -7.218,
+                -7.423
+              ],
+              "band_delta_db": [
+                15.853,
+                6.425,
+                -7.401,
+                -7.668
+              ]
+            }
+          }
+        },
+        "lovern_held2_mean": {
+          "ecapa_tgt": 0.7715,
+          "cents": 6.2462,
+          "over100_pct": 3.4666,
+          "voicing_err_pct": 8.0699,
+          "harmonicity": 0.8887,
+          "bw_hz": 12193.15,
+          "hiss90": 3.942,
+          "off1800": -22.3675,
+          "off4300": -36.4445,
+          "off8000": -34.664
+        }
+      },
+      "+6st": {
+        "alive": {
+          "ecapa_tgt": 0.50054,
+          "ecapa_src": 0.16608,
+          "ecapa_margin": 0.33446,
+          "cents": 7.8352,
+          "over100_pct": 4.1966,
+          "voicing_err_pct": 4.965,
+          "bw_hz": 18163.3,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -20.297,
+          "sibil": -6.477,
+          "hiss90": 12.59,
+          "harmonicity": 0.98841,
+          "lv16000": -37.563,
+          "off1800": -24.271,
+          "rel1800": -12.165,
+          "off4300": -30.21,
+          "rel4300": -5.307,
+          "off8000": -27.221,
+          "rel8000": -3.472,
+          "out_voiced_pct": 90.8,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.1355,
+          "out_peak": 0.8907,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                1.796,
+                0.312,
+                3.844,
+                11.943
+              ],
+              "band_delta_db": [
+                1.636,
+                0.002,
+                2.933,
+                11.783
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                -3.057,
+                -1.04,
+                4.223,
+                8.884
+              ],
+              "band_delta_db": [
+                -3.153,
+                -1.144,
+                4.216,
+                8.924
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "vocal4": {
+          "ecapa_tgt": 0.38585,
+          "ecapa_src": 0.26641,
+          "ecapa_margin": 0.11944,
+          "cents": 6.3187,
+          "over100_pct": 1.6867,
+          "voicing_err_pct": 3.932,
+          "bw_hz": 15514.7,
+          "silence": -43.531,
+          "silence6k": -57.351,
+          "voice6k": -24.235,
+          "sibil": -12.401,
+          "hiss90": 4.5,
+          "harmonicity": 0.99657,
+          "lv16000": -43.96,
+          "off1800": -30.698,
+          "rel1800": -16.462,
+          "off4300": -35.764,
+          "rel4300": -8.353,
+          "off8000": -31.278,
+          "rel8000": -4.17,
+          "out_voiced_pct": 86.14,
+          "src_voiced_pct": 83.74,
+          "out_rms": 0.1392,
+          "out_peak": 0.898,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1898,
+              "floor_delta_db": [
+                -0.54,
+                -1.395,
+                4.094,
+                6.748
+              ],
+              "band_delta_db": [
+                0.078,
+                -1.817,
+                3.308,
+                6.404
+              ]
+            },
+            "sibilant": {
+              "frames": 249,
+              "floor_delta_db": [
+                -2.168,
+                -0.21,
+                1.977,
+                3.523
+              ],
+              "band_delta_db": [
+                -2.29,
+                -0.258,
+                1.971,
+                3.496
+              ]
+            },
+            "breath": {
+              "frames": 56,
+              "floor_delta_db": [
+                2.48,
+                3.934,
+                3.209,
+                4.555
+              ],
+              "band_delta_db": [
+                2.277,
+                3.723,
+                3.188,
+                4.54
+              ]
+            },
+            "pause": {
+              "frames": 20,
+              "floor_delta_db": [
+                19.546,
+                9.627,
+                -5.811,
+                -5.624
+              ],
+              "band_delta_db": [
+                16.833,
+                8.379,
+                -5.974,
+                -5.879
+              ]
+            }
+          }
+        },
+        "lovern_held2_mean": {
+          "ecapa_tgt": 0.7157,
+          "cents": 5.2242,
+          "over100_pct": 0.5775,
+          "voicing_err_pct": 2.995,
+          "harmonicity": 0.9945,
+          "bw_hz": 12925.35,
+          "hiss90": 4.605,
+          "off1800": -30.7695,
+          "off4300": -39.8775,
+          "off8000": -33.0825
+        }
+      },
+      "+12st": {
+        "alive": {
+          "ecapa_tgt": 0.20595,
+          "ecapa_src": 0.12776,
+          "ecapa_margin": 0.07818,
+          "cents": 8.2943,
+          "over100_pct": 2.4797,
+          "voicing_err_pct": 6.7644,
+          "bw_hz": 17345.0,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -18.567,
+          "sibil": -7.041,
+          "hiss90": 13.991,
+          "harmonicity": 0.99407,
+          "lv16000": -38.288,
+          "off1800": -27.554,
+          "rel1800": -16.045,
+          "off4300": -29.105,
+          "rel4300": -7.87,
+          "off8000": -26.598,
+          "rel8000": -4.108,
+          "out_voiced_pct": 88.34,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.1504,
+          "out_peak": 0.9492,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                3.267,
+                1.407,
+                4.136,
+                11.146
+              ],
+              "band_delta_db": [
+                4.466,
+                1.699,
+                3.25,
+                10.993
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                -3.464,
+                -1.616,
+                3.367,
+                7.089
+              ],
+              "band_delta_db": [
+                -3.52,
+                -1.707,
+                3.346,
+                7.152
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "vocal4": {
+          "ecapa_tgt": 0.19916,
+          "ecapa_src": 0.21967,
+          "ecapa_margin": -0.02052,
+          "cents": 7.2042,
+          "over100_pct": 1.8623,
+          "voicing_err_pct": 4.4319,
+          "bw_hz": 15396.2,
+          "silence": -44.517,
+          "silence6k": -58.62,
+          "voice6k": -21.235,
+          "sibil": -12.606,
+          "hiss90": 7.875,
+          "harmonicity": 0.9966,
+          "lv16000": -39.963,
+          "off1800": -32.061,
+          "rel1800": -17.51,
+          "off4300": -31.724,
+          "rel4300": -10.424,
+          "off8000": -29.4,
+          "rel8000": -4.64,
+          "out_voiced_pct": 85.3,
+          "src_voiced_pct": 83.74,
+          "out_rms": 0.1355,
+          "out_peak": 0.8828,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1898,
+              "floor_delta_db": [
+                0.934,
+                -0.23,
+                5.612,
+                8.653
+              ],
+              "band_delta_db": [
+                2.961,
+                -0.321,
+                5.004,
+                8.458
+              ]
+            },
+            "sibilant": {
+              "frames": 249,
+              "floor_delta_db": [
+                -2.668,
+                -1.14,
+                1.602,
+                4.15
+              ],
+              "band_delta_db": [
+                -2.803,
+                -1.171,
+                1.61,
+                4.179
+              ]
+            },
+            "breath": {
+              "frames": 56,
+              "floor_delta_db": [
+                1.9,
+                3.633,
+                3.518,
+                5.335
+              ],
+              "band_delta_db": [
+                1.703,
+                3.411,
+                3.523,
+                5.307
+              ]
+            },
+            "pause": {
+              "frames": 20,
+              "floor_delta_db": [
+                19.021,
+                8.635,
+                -7.337,
+                -8.185
+              ],
+              "band_delta_db": [
+                16.791,
+                7.431,
+                -7.507,
+                -8.213
+              ]
+            }
+          }
+        },
+        "lovern_held2_mean": {
+          "ecapa_tgt": 0.6032,
+          "cents": 4.8469,
+          "over100_pct": 0.9704,
+          "voicing_err_pct": 2.6622,
+          "harmonicity": 0.9957,
+          "bw_hz": 14001.95,
+          "hiss90": 9.398,
+          "off1800": -29.661,
+          "off4300": -34.4715,
+          "off8000": -30.2415
+        }
+      }
+    }
+  },
+  "scen4_cross_gender_f2m": {
+    "vocalset_female_sustained": {
+      "-12st": {
+        "ecapa_tgt": 0.26063,
+        "ecapa_src": 0.19572,
+        "ecapa_margin": 0.06491,
+        "cents": 7.9673,
+        "over100_pct": 0.6221,
+        "voicing_err_pct": 1.1338,
+        "bw_hz": 7805.8,
+        "silence": -48.55,
+        "silence6k": -63.641,
+        "voice6k": -29.069,
+        "sibil": -99.0,
+        "hiss90": 14.345,
+        "harmonicity": 0.99653,
+        "lv16000": -50.791,
+        "off1800": -33.458,
+        "rel1800": -13.299,
+        "off4300": -37.538,
+        "rel4300": -6.378,
+        "off8000": -39.018,
+        "rel8000": -4.096,
+        "out_voiced_pct": 74.04,
+        "src_voiced_pct": 72.9,
+        "out_rms": 0.1289,
+        "out_peak": 0.9062,
+        "hiss_py": {
+          "vowel": {
+            "frames": 620,
+            "floor_delta_db": [
+              8.514,
+              9.26,
+              10.155,
+              7.722
+            ],
+            "band_delta_db": [
+              2.429,
+              7.822,
+              8.971,
+              7.57
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 225,
+            "floor_delta_db": [
+              10.08,
+              15.7,
+              11.774,
+              -2.342
+            ],
+            "band_delta_db": [
+              9.349,
+              15.812,
+              11.69,
+              -2.349
+            ]
+          }
+        }
+      },
+      "-6st": {
+        "ecapa_tgt": 0.12231,
+        "ecapa_src": 0.40973,
+        "ecapa_margin": -0.28742,
+        "cents": 7.2972,
+        "over100_pct": 0.6221,
+        "voicing_err_pct": 0.7937,
+        "bw_hz": 7988.8,
+        "silence": -47.736,
+        "silence6k": -62.42,
+        "voice6k": -28.512,
+        "sibil": -99.0,
+        "hiss90": 17.062,
+        "harmonicity": 0.99755,
+        "lv16000": -48.978,
+        "off1800": -36.801,
+        "rel1800": -16.323,
+        "off4300": -37.031,
+        "rel4300": -8.327,
+        "off8000": -38.794,
+        "rel8000": -4.586,
+        "out_voiced_pct": 73.7,
+        "src_voiced_pct": 72.9,
+        "out_rms": 0.1117,
+        "out_peak": 0.8394,
+        "hiss_py": {
+          "vowel": {
+            "frames": 620,
+            "floor_delta_db": [
+              11.375,
+              11.666,
+              13.02,
+              11.22
+            ],
+            "band_delta_db": [
+              5.613,
+              10.404,
+              11.788,
+              11.489
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 225,
+            "floor_delta_db": [
+              12.606,
+              13.343,
+              10.276,
+              -1.209
+            ],
+            "band_delta_db": [
+              12.074,
+              13.287,
+              10.208,
+              -1.192
+            ]
+          }
+        }
+      },
+      "+0st": {
+        "ecapa_tgt": 0.04103,
+        "ecapa_src": 0.49483,
+        "ecapa_margin": -0.4538,
+        "cents": 7.8506,
+        "over100_pct": 0.311,
+        "voicing_err_pct": 0.4535,
+        "bw_hz": 9237.7,
+        "silence": -48.564,
+        "silence6k": -61.821,
+        "voice6k": -24.857,
+        "sibil": -99.0,
+        "hiss90": 18.371,
+        "harmonicity": 0.99854,
+        "lv16000": -46.348,
+        "off1800": -38.6,
+        "rel1800": -16.542,
+        "off4300": -35.671,
+        "rel4300": -10.794,
+        "off8000": -36.258,
+        "rel8000": -5.723,
+        "out_voiced_pct": 73.36,
+        "src_voiced_pct": 72.9,
+        "out_rms": 0.1322,
+        "out_peak": 0.8556,
+        "hiss_py": {
+          "vowel": {
+            "frames": 620,
+            "floor_delta_db": [
+              11.337,
+              13.691,
+              14.986,
+              14.686
+            ],
+            "band_delta_db": [
+              6.746,
+              12.996,
+              14.145,
+              14.874
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 225,
+            "floor_delta_db": [
+              13.539,
+              22.81,
+              18.013,
+              1.408
+            ],
+            "band_delta_db": [
+              16.34,
+              22.803,
+              17.929,
+              1.507
+            ]
+          }
+        }
+      }
+    },
+    "vs_female_varied": {
+      "-12st": {
+        "ecapa_tgt": 0.2339,
+        "ecapa_src": 0.20835,
+        "ecapa_margin": 0.02555,
+        "cents": 8.234,
+        "over100_pct": 0.2367,
+        "voicing_err_pct": 0.941,
+        "bw_hz": 7902.7,
+        "silence": -48.06,
+        "silence6k": -62.945,
+        "voice6k": -30.082,
+        "sibil": -99.0,
+        "hiss90": 13.894,
+        "harmonicity": 0.99598,
+        "lv16000": -51.602,
+        "off1800": -35.955,
+        "rel1800": -11.543,
+        "off4300": -39.115,
+        "rel4300": -5.776,
+        "off8000": -39.783,
+        "rel8000": -3.805,
+        "out_voiced_pct": 73.22,
+        "src_voiced_pct": 72.28,
+        "out_rms": 0.1373,
+        "out_peak": 0.9567,
+        "hiss_py": {
+          "vowel": {
+            "frames": 560,
+            "floor_delta_db": [
+              6.779,
+              10.188,
+              10.967,
+              6.737
+            ],
+            "band_delta_db": [
+              1.908,
+              8.168,
+              9.823,
+              5.652
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 311,
+            "floor_delta_db": [
+              3.517,
+              6.018,
+              9.55,
+              0.142
+            ],
+            "band_delta_db": [
+              3.04,
+              5.794,
+              9.407,
+              0.189
+            ]
+          }
+        }
+      },
+      "-6st": {
+        "ecapa_tgt": 0.08793,
+        "ecapa_src": 0.35365,
+        "ecapa_margin": -0.26572,
+        "cents": 8.428,
+        "over100_pct": 0.5931,
+        "voicing_err_pct": 0.4277,
+        "bw_hz": 7999.6,
+        "silence": -47.685,
+        "silence6k": -61.309,
+        "voice6k": -26.314,
+        "sibil": -99.0,
+        "hiss90": 17.025,
+        "harmonicity": 0.99773,
+        "lv16000": -50.18,
+        "off1800": -39.219,
+        "rel1800": -14.93,
+        "off4300": -37.097,
+        "rel4300": -7.958,
+        "off8000": -38.019,
+        "rel8000": -4.709,
+        "out_voiced_pct": 72.37,
+        "src_voiced_pct": 72.28,
+        "out_rms": 0.1246,
+        "out_peak": 0.9135,
+        "hiss_py": {
+          "vowel": {
+            "frames": 560,
+            "floor_delta_db": [
+              9.781,
+              13.237,
+              14.071,
+              10.49
+            ],
+            "band_delta_db": [
+              5.582,
+              11.897,
+              12.959,
+              9.52
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 311,
+            "floor_delta_db": [
+              5.563,
+              9.228,
+              12.054,
+              2.279
+            ],
+            "band_delta_db": [
+              5.232,
+              9.066,
+              11.913,
+              2.322
+            ]
+          }
+        }
+      },
+      "+0st": {
+        "ecapa_tgt": 0.01102,
+        "ecapa_src": 0.47278,
+        "ecapa_margin": -0.46176,
+        "cents": 7.39,
+        "over100_pct": 0.4756,
+        "voicing_err_pct": 0.5988,
+        "bw_hz": 6815.3,
+        "silence": -50.099,
+        "silence6k": -63.04,
+        "voice6k": -27.186,
+        "sibil": -99.0,
+        "hiss90": 19.826,
+        "harmonicity": 0.9984,
+        "lv16000": -46.391,
+        "off1800": -41.816,
+        "rel1800": -16.587,
+        "off4300": -38.386,
+        "rel4300": -10.127,
+        "off8000": -38.023,
+        "rel8000": -5.596,
+        "out_voiced_pct": 72.2,
+        "src_voiced_pct": 72.28,
+        "out_rms": 0.163,
+        "out_peak": 0.9576,
+        "hiss_py": {
+          "vowel": {
+            "frames": 560,
+            "floor_delta_db": [
+              6.587,
+              11.467,
+              13.84,
+              10.62
+            ],
+            "band_delta_db": [
+              3.58,
+              10.448,
+              12.948,
+              9.817
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 311,
+            "floor_delta_db": [
+              5.381,
+              10.267,
+              12.027,
+              1.477
+            ],
+            "band_delta_db": [
+              4.906,
+              10.12,
+              11.886,
+              1.551
+            ]
+          }
+        }
+      }
+    }
+  },
+  "scen5_extreme_screams": {
+    "emvd_screams": {
+      "+0st": {
+        "ecapa_tgt": 0.30773,
+        "ecapa_src": 0.44332,
+        "ecapa_margin": -0.13559,
+        "cents": 5.6899,
+        "over100_pct": 12.8849,
+        "voicing_err_pct": 1.8233,
+        "bw_hz": 15697.7,
+        "silence": -52.579,
+        "silence6k": -85.712,
+        "voice6k": -23.994,
+        "sibil": -12.801,
+        "hiss90": 3.365,
+        "harmonicity": 0.93581,
+        "lv16000": -43.937,
+        "off1800": -22.648,
+        "rel1800": -6.781,
+        "off4300": -32.315,
+        "rel4300": -3.599,
+        "off8000": -29.959,
+        "rel8000": -3.211,
+        "out_voiced_pct": 87.31,
+        "src_voiced_pct": 87.59,
+        "out_rms": 0.132,
+        "out_peak": 0.8458,
+        "hiss_py": {
+          "vowel": {
+            "frames": 243,
+            "floor_delta_db": [
+              -4.131,
+              -0.303,
+              5.479,
+              8.399
+            ],
+            "band_delta_db": [
+              -3.356,
+              -0.36,
+              5.37,
+              8.668
+            ]
+          },
+          "sibilant": {
+            "frames": 30,
+            "floor_delta_db": [
+              -2.983,
+              1.991,
+              12.797,
+              18.593
+            ],
+            "band_delta_db": [
+              -2.848,
+              1.949,
+              12.785,
+              18.656
+            ]
+          },
+          "breath": {
+            "frames": 8,
+            "floor_delta_db": [
+              -0.07,
+              8.009,
+              16.387,
+              20.044
+            ],
+            "band_delta_db": [
+              -0.052,
+              8.041,
+              16.255,
+              20.028
+            ]
+          },
+          "pause": {
+            "frames": 110,
+            "floor_delta_db": [
+              -1.393,
+              4.356,
+              12.759,
+              11.102
+            ],
+            "band_delta_db": [
+              -1.203,
+              4.037,
+              12.59,
+              11.19
+            ]
+          }
+        }
+      },
+      "+6st": {
+        "ecapa_tgt": 0.25162,
+        "ecapa_src": 0.49332,
+        "ecapa_margin": -0.2417,
+        "cents": 5.3256,
+        "over100_pct": 11.6987,
+        "voicing_err_pct": 0.7714,
+        "bw_hz": 16128.4,
+        "silence": -53.006,
+        "silence6k": -98.541,
+        "voice6k": -22.227,
+        "sibil": -13.854,
+        "hiss90": 5.09,
+        "harmonicity": 0.96968,
+        "lv16000": -41.811,
+        "off1800": -22.481,
+        "rel1800": -8.274,
+        "off4300": -31.008,
+        "rel4300": -4.26,
+        "off8000": -28.879,
+        "rel8000": -3.569,
+        "out_voiced_pct": 88.22,
+        "src_voiced_pct": 87.59,
+        "out_rms": 0.1395,
+        "out_peak": 0.9007,
+        "hiss_py": {
+          "vowel": {
+            "frames": 243,
+            "floor_delta_db": [
+              0.41,
+              1.343,
+              8.474,
+              12.66
+            ],
+            "band_delta_db": [
+              0.942,
+              1.314,
+              8.411,
+              13.022
+            ]
+          },
+          "sibilant": {
+            "frames": 30,
+            "floor_delta_db": [
+              -2.559,
+              1.756,
+              12.339,
+              18.348
+            ],
+            "band_delta_db": [
+              -2.648,
+              1.718,
+              12.252,
+              18.446
+            ]
+          },
+          "breath": {
+            "frames": 8,
+            "floor_delta_db": [
+              1.06,
+              9.294,
+              17.915,
+              21.372
+            ],
+            "band_delta_db": [
+              1.051,
+              9.252,
+              17.783,
+              21.824
+            ]
+          },
+          "pause": {
+            "frames": 110,
+            "floor_delta_db": [
+              -1.192,
+              5.139,
+              14.075,
+              11.996
+            ],
+            "band_delta_db": [
+              -0.8,
+              4.738,
+              13.931,
+              12.105
+            ]
+          }
+        }
+      },
+      "+12st": {
+        "ecapa_tgt": 0.19991,
+        "ecapa_src": 0.27251,
+        "ecapa_margin": -0.0726,
+        "cents": 4.4385,
+        "over100_pct": 4.1296,
+        "voicing_err_pct": 1.2623,
+        "bw_hz": 13092.2,
+        "silence": -53.635,
+        "silence6k": -97.627,
+        "voice6k": -21.907,
+        "sibil": -14.516,
+        "hiss90": 7.162,
+        "harmonicity": 0.99394,
+        "lv16000": -43.254,
+        "off1800": -26.995,
+        "rel1800": -14.477,
+        "off4300": -31.8,
+        "rel4300": -7.087,
+        "off8000": -29.886,
+        "rel8000": -5.349,
+        "out_voiced_pct": 86.89,
+        "src_voiced_pct": 87.59,
+        "out_rms": 0.1458,
+        "out_peak": 0.7645,
+        "hiss_py": {
+          "vowel": {
+            "frames": 243,
+            "floor_delta_db": [
+              0.458,
+              0.428,
+              4.261,
+              8.183
+            ],
+            "band_delta_db": [
+              3.017,
+              0.993,
+              4.18,
+              8.412
+            ]
+          },
+          "sibilant": {
+            "frames": 30,
+            "floor_delta_db": [
+              -2.473,
+              1.468,
+              11.891,
+              17.633
+            ],
+            "band_delta_db": [
+              -2.626,
+              1.38,
+              11.796,
+              17.713
+            ]
+          },
+          "breath": {
+            "frames": 8,
+            "floor_delta_db": [
+              2.4,
+              9.363,
+              18.106,
+              20.322
+            ],
+            "band_delta_db": [
+              2.391,
+              9.322,
+              17.973,
+              20.317
+            ]
+          },
+          "pause": {
+            "frames": 110,
+            "floor_delta_db": [
+              0.205,
+              4.576,
+              13.166,
+              11.117
+            ],
+            "band_delta_db": [
+              0.462,
+              4.289,
+              13.017,
+              11.245
+            ]
+          }
+        }
+      }
+    },
+    "emvd_extra": {
+      "+0st": {
+        "ecapa_tgt": 0.62619,
+        "ecapa_src": 0.29165,
+        "ecapa_margin": 0.33454,
+        "cents": 6.8946,
+        "over100_pct": 17.1734,
+        "voicing_err_pct": 3.2258,
+        "bw_hz": 11401.8,
+        "silence": -44.001,
+        "silence6k": -87.306,
+        "voice6k": -24.602,
+        "sibil": -13.516,
+        "hiss90": 2.439,
+        "harmonicity": 0.95281,
+        "lv16000": -46.009,
+        "off1800": -22.797,
+        "rel1800": -7.267,
+        "off4300": -32.749,
+        "rel4300": -3.844,
+        "off8000": -31.447,
+        "rel8000": -3.418,
+        "out_voiced_pct": 86.96,
+        "src_voiced_pct": 86.96,
+        "out_rms": 0.1297,
+        "out_peak": 0.8516,
+        "hiss_py": {
+          "vowel": {
+            "frames": 536,
+            "floor_delta_db": [
+              -6.039,
+              -2.255,
+              2.766,
+              5.164
+            ],
+            "band_delta_db": [
+              -5.135,
+              -2.158,
+              2.691,
+              5.313
+            ]
+          },
+          "sibilant": {
+            "frames": 47,
+            "floor_delta_db": [
+              -5.372,
+              2.338,
+              11.371,
+              16.61
+            ],
+            "band_delta_db": [
+              -5.38,
+              2.273,
+              11.334,
+              16.671
+            ]
+          },
+          "breath": {
+            "frames": 10,
+            "floor_delta_db": [
+              -1.765,
+              7.958,
+              18.591,
+              28.19
+            ],
+            "band_delta_db": [
+              -1.699,
+              7.958,
+              18.59,
+              28.189
+            ]
+          },
+          "pause": {
+            "frames": 70,
+            "floor_delta_db": [
+              -0.445,
+              9.123,
+              17.776,
+              21.584
+            ],
+            "band_delta_db": [
+              -0.243,
+              8.282,
+              17.408,
+              21.563
+            ]
+          }
+        }
+      },
+      "+6st": {
+        "ecapa_tgt": 0.44196,
+        "ecapa_src": 0.17029,
+        "ecapa_margin": 0.27167,
+        "cents": 4.8474,
+        "over100_pct": 3.6976,
+        "voicing_err_pct": 3.2258,
+        "bw_hz": 13296.8,
+        "silence": -46.226,
+        "silence6k": -105.337,
+        "voice6k": -23.643,
+        "sibil": -13.019,
+        "hiss90": 3.191,
+        "harmonicity": 0.98856,
+        "lv16000": -43.686,
+        "off1800": -26.039,
+        "rel1800": -10.773,
+        "off4300": -34.75,
+        "rel4300": -5.686,
+        "off8000": -29.184,
+        "rel8000": -3.762,
+        "out_voiced_pct": 86.96,
+        "src_voiced_pct": 86.96,
+        "out_rms": 0.1606,
+        "out_peak": 0.8988,
+        "hiss_py": {
+          "vowel": {
+            "frames": 536,
+            "floor_delta_db": [
+              -6.564,
+              -0.028,
+              5.945,
+              8.177
+            ],
+            "band_delta_db": [
+              -4.173,
+              0.003,
+              5.856,
+              8.323
+            ]
+          },
+          "sibilant": {
+            "frames": 47,
+            "floor_delta_db": [
+              -5.779,
+              2.801,
+              12.701,
+              19.279
+            ],
+            "band_delta_db": [
+              -5.801,
+              2.687,
+              12.669,
+              19.367
+            ]
+          },
+          "breath": {
+            "frames": 10,
+            "floor_delta_db": [
+              -2.68,
+              7.099,
+              19.342,
+              30.403
+            ],
+            "band_delta_db": [
+              -2.792,
+              7.099,
+              19.342,
+              30.403
+            ]
+          },
+          "pause": {
+            "frames": 70,
+            "floor_delta_db": [
+              -1.646,
+              7.832,
+              15.717,
+              18.722
+            ],
+            "band_delta_db": [
+              -1.418,
+              7.053,
+              15.354,
+              18.656
+            ]
+          }
+        }
+      },
+      "+12st": {
+        "ecapa_tgt": 0.2036,
+        "ecapa_src": 0.14503,
+        "ecapa_margin": 0.05857,
+        "cents": 5.03,
+        "over100_pct": 6.0755,
+        "voicing_err_pct": 3.2959,
+        "bw_hz": 16063.8,
+        "silence": -45.386,
+        "silence6k": -105.744,
+        "voice6k": -20.517,
+        "sibil": -12.345,
+        "hiss90": 8.463,
+        "harmonicity": 0.98565,
+        "lv16000": -39.553,
+        "off1800": -24.457,
+        "rel1800": -11.095,
+        "off4300": -29.818,
+        "rel4300": -5.642,
+        "off8000": -27.664,
+        "rel8000": -4.252,
+        "out_voiced_pct": 87.17,
+        "src_voiced_pct": 86.96,
+        "out_rms": 0.1443,
+        "out_peak": 0.9068,
+        "hiss_py": {
+          "vowel": {
+            "frames": 536,
+            "floor_delta_db": [
+              -3.707,
+              0.792,
+              8.336,
+              10.975
+            ],
+            "band_delta_db": [
+              -1.47,
+              1.499,
+              8.314,
+              11.195
+            ]
+          },
+          "sibilant": {
+            "frames": 47,
+            "floor_delta_db": [
+              -6.223,
+              3.138,
+              12.817,
+              19.984
+            ],
+            "band_delta_db": [
+              -6.266,
+              3.035,
+              12.743,
+              20.108
+            ]
+          },
+          "breath": {
+            "frames": 10,
+            "floor_delta_db": [
+              -2.021,
+              7.159,
+              17.883,
+              30.535
+            ],
+            "band_delta_db": [
+              -2.133,
+              7.159,
+              17.883,
+              30.589
+            ]
+          },
+          "pause": {
+            "frames": 70,
+            "floor_delta_db": [
+              -0.593,
+              8.466,
+              16.697,
+              18.298
+            ],
+            "band_delta_db": [
+              -0.472,
+              7.676,
+              16.484,
+              18.28
+            ]
+          }
+        }
+      }
+    }
+  },
+  "scen6_whisper_breathy": {
+    "whisper_match_rms": {
+      "ecapa_tgt": 0.76154,
+      "ecapa_src": -0.06625,
+      "ecapa_margin": 0.82779,
+      "cents": 15.4831,
+      "over100_pct": 4.7436,
+      "voicing_err_pct": 19.6498,
+      "bw_hz": 16236.0,
+      "silence": -70.196,
+      "silence6k": -115.149,
+      "voice6k": -24.906,
+      "sibil": -99.0,
+      "hiss90": -2.688,
+      "harmonicity": 0.91218,
+      "lv16000": -41.493,
+      "off1800": -17.599,
+      "rel1800": -4.436,
+      "off4300": -36.74,
+      "rel4300": -3.817,
+      "off8000": -28.528,
+      "rel8000": -3.236,
+      "out_voiced_pct": 68.16,
+      "src_voiced_pct": 52.14,
+      "out_rms": 0.0623,
+      "out_peak": 0.5666,
+      "hiss_py": {
+        "vowel": {
+          "frames": 627,
+          "floor_delta_db": [
+            1.214,
+            5.284,
+            7.394,
+            3.465
+          ],
+          "band_delta_db": [
+            1.297,
+            5.036,
+            7.085,
+            3.519
+          ]
+        },
+        "sibilant": {
+          "frames": 69,
+          "floor_delta_db": [
+            -6.511,
+            9.484,
+            13.234,
+            13.011
+          ],
+          "band_delta_db": [
+            -6.604,
+            9.409,
+            13.114,
+            13.066
+          ]
+        },
+        "breath": {
+          "frames": 25,
+          "floor_delta_db": [
+            6.255,
+            12.396,
+            10.057,
+            11.468
+          ],
+          "band_delta_db": [
+            6.325,
+            12.4,
+            9.985,
+            11.331
+          ]
+        },
+        "pause": {
+          "frames": 167,
+          "floor_delta_db": [
+            39.756,
+            41.539,
+            33.646,
+            24.667
+          ],
+          "band_delta_db": [
+            39.749,
+            41.662,
+            33.654,
+            24.701
+          ]
+        }
+      }
+    },
+    "whisper_nomatch_rms": {
+      "ecapa_tgt": 0.65475,
+      "ecapa_src": -0.05043,
+      "ecapa_margin": 0.70518,
+      "cents": 16.4973,
+      "over100_pct": 7.8632,
+      "voicing_err_pct": 16.4721,
+      "bw_hz": 16537.5,
+      "silence": -60.867,
+      "silence6k": -66.624,
+      "voice6k": -20.575,
+      "sibil": -99.0,
+      "hiss90": 1.547,
+      "harmonicity": 0.88994,
+      "lv16000": -37.064,
+      "off1800": -12.719,
+      "rel1800": -5.185,
+      "off4300": -30.187,
+      "rel4300": -2.228,
+      "off8000": -23.874,
+      "rel8000": -2.857,
+      "out_voiced_pct": 39.69,
+      "src_voiced_pct": 52.14,
+      "out_rms": 0.0224,
+      "out_peak": 0.3687,
+      "hiss_py": {
+        "vowel": {
+          "frames": 627,
+          "floor_delta_db": [
+            5.185,
+            8.656,
+            11.471,
+            9.815
+          ],
+          "band_delta_db": [
+            5.388,
+            8.459,
+            11.187,
+            9.934
+          ]
+        },
+        "sibilant": {
+          "frames": 69,
+          "floor_delta_db": [
+            -1.852,
+            12.658,
+            16.992,
+            18.106
+          ],
+          "band_delta_db": [
+            -1.933,
+            12.565,
+            16.861,
+            17.985
+          ]
+        },
+        "breath": {
+          "frames": 25,
+          "floor_delta_db": [
+            0.915,
+            2.147,
+            1.577,
+            5.217
+          ],
+          "band_delta_db": [
+            0.966,
+            2.144,
+            1.398,
+            5.022
+          ]
+        },
+        "pause": {
+          "frames": 167,
+          "floor_delta_db": [
+            30.072,
+            28.654,
+            27.11,
+            24.137
+          ],
+          "band_delta_db": [
+            30.339,
+            28.728,
+            27.084,
+            24.178
+          ]
+        }
+      }
+    },
+    "whisper_norm_m20db": {
+      "ecapa_tgt": 0.76714,
+      "ecapa_src": -0.07018,
+      "ecapa_margin": 0.83732,
+      "cents": 14.7117,
+      "over100_pct": 5.1637,
+      "voicing_err_pct": 20.6226,
+      "bw_hz": 16408.3,
+      "silence": -61.831,
+      "silence6k": -137.432,
+      "voice6k": -27.095,
+      "sibil": -3.222,
+      "hiss90": 16.533,
+      "harmonicity": 0.80476,
+      "lv16000": -50.131,
+      "off1800": -17.895,
+      "rel1800": -4.013,
+      "off4300": -32.142,
+      "rel4300": -3.094,
+      "off8000": -31.388,
+      "rel8000": -3.024,
+      "out_voiced_pct": 69.2,
+      "src_voiced_pct": 53.57,
+      "out_rms": 0.0712,
+      "out_peak": 0.6742,
+      "hiss_py": {
+        "vowel": {
+          "frames": 627,
+          "floor_delta_db": [
+            0.857,
+            4.926,
+            6.928,
+            3.077
+          ],
+          "band_delta_db": [
+            0.915,
+            4.653,
+            6.586,
+            3.094
+          ]
+        },
+        "sibilant": {
+          "frames": 69,
+          "floor_delta_db": [
+            -7.143,
+            9.39,
+            13.152,
+            13.029
+          ],
+          "band_delta_db": [
+            -7.224,
+            9.303,
+            13.028,
+            12.987
+          ]
+        },
+        "breath": {
+          "frames": 25,
+          "floor_delta_db": [
+            6.038,
+            12.04,
+            10.043,
+            10.863
+          ],
+          "band_delta_db": [
+            6.058,
+            12.089,
+            9.934,
+            11.092
+          ]
+        },
+        "pause": {
+          "frames": 167,
+          "floor_delta_db": [
+            40.287,
+            42.953,
+            35.938,
+            27.003
+          ],
+          "band_delta_db": [
+            40.272,
+            42.982,
+            35.929,
+            27.091
+          ]
+        }
+      }
+    },
+    "breathy_vs_f_-4st": {
+      "ecapa_tgt": 0.1047,
+      "ecapa_src": 0.39847,
+      "ecapa_margin": -0.29377,
+      "cents": 9.6533,
+      "over100_pct": 0.5229,
+      "voicing_err_pct": 0.2381,
+      "bw_hz": 10303.6,
+      "silence": -45.356,
+      "silence6k": -57.721,
+      "voice6k": -23.919,
+      "sibil": -99.0,
+      "hiss90": 22.124,
+      "harmonicity": 0.99672,
+      "lv16000": -47.428,
+      "off1800": -32.826,
+      "rel1800": -13.185,
+      "off4300": -32.676,
+      "rel4300": -6.486,
+      "off8000": -33.881,
+      "rel8000": -4.103,
+      "out_voiced_pct": 60.95,
+      "src_voiced_pct": 60.71,
+      "out_rms": 0.0971,
+      "out_peak": 0.7043,
+      "hiss_py": {
+        "vowel": {
+          "frames": 457,
+          "floor_delta_db": [
+            5.815,
+            11.776,
+            13.771,
+            11.213
+          ],
+          "band_delta_db": [
+            2.295,
+            10.681,
+            13.209,
+            10.936
+          ]
+        },
+        "sibilant": {
+          "frames": 0,
+          "floor_delta_db": null,
+          "band_delta_db": null
+        },
+        "breath": {
+          "frames": 0,
+          "floor_delta_db": null,
+          "band_delta_db": null
+        },
+        "pause": {
+          "frames": 452,
+          "floor_delta_db": [
+            18.485,
+            19.916,
+            12.721,
+            1.651
+          ],
+          "band_delta_db": [
+            18.183,
+            20.032,
+            12.649,
+            1.73
+          ]
+        }
+      }
+    },
+    "breathy_vs_f_+0st": {
+      "ecapa_tgt": 0.07612,
+      "ecapa_src": 0.47168,
+      "ecapa_margin": -0.39556,
+      "cents": 9.8165,
+      "over100_pct": 0.3927,
+      "voicing_err_pct": 0.1587,
+      "bw_hz": 10034.5,
+      "silence": -45.241,
+      "silence6k": -57.402,
+      "voice6k": -22.695,
+      "sibil": -99.0,
+      "hiss90": 23.223,
+      "harmonicity": 0.9978,
+      "lv16000": -46.319,
+      "off1800": -37.262,
+      "rel1800": -14.573,
+      "off4300": -33.087,
+      "rel4300": -7.853,
+      "off8000": -33.153,
+      "rel8000": -4.775,
+      "out_voiced_pct": 60.71,
+      "src_voiced_pct": 60.71,
+      "out_rms": 0.0944,
+      "out_peak": 0.5817,
+      "hiss_py": {
+        "vowel": {
+          "frames": 457,
+          "floor_delta_db": [
+            5.447,
+            12.259,
+            13.192,
+            12.276
+          ],
+          "band_delta_db": [
+            1.929,
+            11.263,
+            12.627,
+            12.09
+          ]
+        },
+        "sibilant": {
+          "frames": 0,
+          "floor_delta_db": null,
+          "band_delta_db": null
+        },
+        "breath": {
+          "frames": 0,
+          "floor_delta_db": null,
+          "band_delta_db": null
+        },
+        "pause": {
+          "frames": 452,
+          "floor_delta_db": [
+            19.241,
+            19.908,
+            12.617,
+            1.677
+          ],
+          "band_delta_db": [
+            19.028,
+            19.868,
+            12.518,
+            1.724
+          ]
+        }
+      }
+    }
+  },
+  "scen7_sibilants_and_self_recon": {
+    "main_hiss_py": {
+      "vowel": {
+        "total_frames": 7276,
+        "mean_floor_delta_db": [
+          -2.576,
+          -3.087,
+          -0.283,
+          0.205
+        ],
+        "mean_band_delta_db": [
+          -2.628,
+          -3.097,
+          -0.794,
+          0.159
+        ]
+      },
+      "sibilant": {
+        "total_frames": 1256,
+        "mean_floor_delta_db": [
+          -4.804,
+          0.005,
+          2.306,
+          2.884
+        ],
+        "mean_band_delta_db": [
+          -5.161,
+          -0.104,
+          2.258,
+          2.87
+        ]
+      },
+      "breath": {
+        "total_frames": 445,
+        "mean_floor_delta_db": [
+          -1.687,
+          1.62,
+          0.044,
+          -0.061
+        ],
+        "mean_band_delta_db": [
+          -1.832,
+          1.492,
+          -0.079,
+          -0.022
+        ]
+      },
+      "pause": {
+        "total_frames": 739,
+        "mean_floor_delta_db": [
+          4.487,
+          2.885,
+          -2.435,
+          -5.471
+        ],
+        "mean_band_delta_db": [
+          4.177,
+          2.087,
+          -3.282,
+          -5.82
+        ]
+      }
+    },
+    "main_mel_bias_db": {
+      "n_voiced_active_frames": 12760,
+      "0_1k": 0.2878,
+      "1_4k": -0.3667,
+      "4_6k": -3.701,
+      "6_8k": -3.3709,
+      "8_12k": -0.6417,
+      "12_16k": 1.5811
+    },
+    "worst_sibilant_track": "glock",
+    "lovern_self_recon": {
+      "orig_vs_tgt_centroid_mean": 0.8774,
+      "rec_vs_tgt_centroid_mean": 0.8478,
+      "rec_vs_orig_ecapa_mean": 0.8827,
+      "rec_vs_tgt_per_seg": [
+        0.8465,
+        0.8765,
+        0.8386,
+        0.8412,
+        0.856,
+        0.828
+      ],
+      "rec_vs_orig_per_seg": [
+        0.8582,
+        0.8941,
+        0.8908,
+        0.871,
+        0.8861,
+        0.8958
+      ],
+      "mel_bias_db": {
+        "n_voiced_active_frames": 2750,
+        "0_1k": -1.231,
+        "1_4k": -0.9306,
+        "4_6k": 0.1513,
+        "6_8k": 0.404,
+        "8_12k": -0.5764,
+        "12_16k": -0.8801
+      },
+      "hiss_py": {
+        "vowel": {
+          "total_frames": 2791,
+          "mean_floor_delta_db": [
+            1.216,
+            0.529,
+            -0.238,
+            0.059
+          ],
+          "mean_band_delta_db": [
+            2.015,
+            0.6,
+            -0.34,
+            0.17
+          ]
+        },
+        "sibilant": {
+          "total_frames": 272,
+          "mean_floor_delta_db": [
+            -0.872,
+            -0.488,
+            0.47,
+            3.306
+          ],
+          "mean_band_delta_db": [
+            -0.863,
+            -0.509,
+            0.424,
+            3.125
+          ]
+        },
+        "breath": {
+          "total_frames": 86,
+          "mean_floor_delta_db": [
+            0.197,
+            -0.115,
+            -1.211,
+            2.295
+          ],
+          "mean_band_delta_db": [
+            0.179,
+            -0.125,
+            -1.307,
+            2.293
+          ]
+        },
+        "pause": {
+          "total_frames": 5,
+          "mean_floor_delta_db": [
+            7.958,
+            8.548,
+            7.446,
+            8.175
+          ],
+          "mean_band_delta_db": [
+            7.958,
+            8.548,
+            7.446,
+            8.175
+          ]
+        }
+      }
+    }
+  },
+  "scen8_degraded_stems": {
+    "alive": {
+      "reverb_rt60_06s": {
+        "ecapa_tgt": 0.68724,
+        "ecapa_src": 0.19445,
+        "ecapa_margin": 0.49279,
+        "cents": 7.6527,
+        "over100_pct": 3.6844,
+        "voicing_err_pct": 4.6318,
+        "bw_hz": 16849.7,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -23.782,
+        "sibil": -7.312,
+        "hiss90": 9.688,
+        "harmonicity": 0.98413,
+        "lv16000": -43.053,
+        "off1800": -25.933,
+        "rel1800": -8.066,
+        "off4300": -33.222,
+        "rel4300": -3.989,
+        "off8000": -29.371,
+        "rel8000": -3.311,
+        "out_voiced_pct": 93.27,
+        "src_voiced_pct": 90.44,
+        "out_rms": 0.1674,
+        "out_peak": 0.9333,
+        "hiss_py": {
+          "vowel": {
+            "frames": 1371,
+            "floor_delta_db": [
+              -1.318,
+              -1.232,
+              1.933,
+              8.714
+            ],
+            "band_delta_db": [
+              -2.183,
+              -1.868,
+              0.993,
+              8.567
+            ]
+          },
+          "sibilant": {
+            "frames": 155,
+            "floor_delta_db": [
+              -4.684,
+              -1.375,
+              2.753,
+              5.903
+            ],
+            "band_delta_db": [
+              -4.736,
+              -1.478,
+              2.749,
+              5.961
+            ]
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "bleed_pink_15db": {
+        "ecapa_tgt": 0.69841,
+        "ecapa_src": 0.19297,
+        "ecapa_margin": 0.50544,
+        "cents": 7.9239,
+        "over100_pct": 5.3318,
+        "voicing_err_pct": 5.1316,
+        "bw_hz": 16871.3,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -23.453,
+        "sibil": -7.144,
+        "hiss90": 11.071,
+        "harmonicity": 0.98427,
+        "lv16000": -42.829,
+        "off1800": -25.561,
+        "rel1800": -8.075,
+        "off4300": -32.653,
+        "rel4300": -3.974,
+        "off8000": -29.114,
+        "rel8000": -3.299,
+        "out_voiced_pct": 93.44,
+        "src_voiced_pct": 90.44,
+        "out_rms": 0.1654,
+        "out_peak": 0.9355,
+        "hiss_py": {
+          "vowel": {
+            "frames": 1371,
+            "floor_delta_db": [
+              -1.011,
+              -0.604,
+              2.805,
+              9.752
+            ],
+            "band_delta_db": [
+              -1.915,
+              -1.274,
+              1.873,
+              9.585
+            ]
+          },
+          "sibilant": {
+            "frames": 155,
+            "floor_delta_db": [
+              -4.709,
+              -1.051,
+              3.124,
+              6.489
+            ],
+            "band_delta_db": [
+              -4.803,
+              -1.15,
+              3.101,
+              6.511
+            ]
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "bleed_pink_10db": {
+        "ecapa_tgt": 0.6974,
+        "ecapa_src": 0.19938,
+        "ecapa_margin": 0.49802,
+        "cents": 8.4738,
+        "over100_pct": 7.4019,
+        "voicing_err_pct": 5.6648,
+        "bw_hz": 16892.8,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -23.229,
+        "sibil": -7.296,
+        "hiss90": 11.428,
+        "harmonicity": 0.98392,
+        "lv16000": -42.501,
+        "off1800": -25.329,
+        "rel1800": -8.034,
+        "off4300": -32.322,
+        "rel4300": -3.93,
+        "off8000": -28.776,
+        "rel8000": -3.304,
+        "out_voiced_pct": 93.5,
+        "src_voiced_pct": 90.44,
+        "out_rms": 0.1681,
+        "out_peak": 0.9225,
+        "hiss_py": {
+          "vowel": {
+            "frames": 1371,
+            "floor_delta_db": [
+              -1.056,
+              -0.018,
+              3.774,
+              10.675
+            ],
+            "band_delta_db": [
+              -2.144,
+              -0.725,
+              2.81,
+              10.567
+            ]
+          },
+          "sibilant": {
+            "frames": 155,
+            "floor_delta_db": [
+              -5.345,
+              -1.358,
+              2.801,
+              6.434
+            ],
+            "band_delta_db": [
+              -5.444,
+              -1.478,
+              2.819,
+              6.44
+            ]
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "narrowband_250_3800": {
+        "ecapa_tgt": 0.67416,
+        "ecapa_src": 0.21819,
+        "ecapa_margin": 0.45596,
+        "cents": 9.6805,
+        "over100_pct": 13.1872,
+        "voicing_err_pct": 7.5975,
+        "bw_hz": 16580.6,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -25.289,
+        "sibil": -11.745,
+        "hiss90": 9.894,
+        "harmonicity": 0.97611,
+        "lv16000": -44.38,
+        "off1800": -24.811,
+        "rel1800": -7.266,
+        "off4300": -33.794,
+        "rel4300": -3.822,
+        "off8000": -31.106,
+        "rel8000": -3.268,
+        "out_voiced_pct": 90.5,
+        "src_voiced_pct": 90.44,
+        "out_rms": 0.1794,
+        "out_peak": 0.9437,
+        "hiss_py": {
+          "vowel": {
+            "frames": 1371,
+            "floor_delta_db": [
+              -1.989,
+              -1.861,
+              1.397,
+              8.567
+            ],
+            "band_delta_db": [
+              -3.023,
+              -2.611,
+              0.447,
+              8.438
+            ]
+          },
+          "sibilant": {
+            "frames": 155,
+            "floor_delta_db": [
+              -8.812,
+              -7.492,
+              -2.659,
+              2.506
+            ],
+            "band_delta_db": [
+              -8.921,
+              -7.584,
+              -2.639,
+              2.65
+            ]
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "harsh_eq_3k": {
+        "ecapa_tgt": 0.6977,
+        "ecapa_src": 0.19415,
+        "ecapa_margin": 0.50355,
+        "cents": 8.0698,
+        "over100_pct": 4.7691,
+        "voicing_err_pct": 5.065,
+        "bw_hz": 16871.3,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -24.277,
+        "sibil": -7.272,
+        "hiss90": 9.964,
+        "harmonicity": 0.98292,
+        "lv16000": -43.535,
+        "off1800": -25.846,
+        "rel1800": -7.842,
+        "off4300": -33.754,
+        "rel4300": -4.085,
+        "off8000": -29.79,
+        "rel8000": -3.3,
+        "out_voiced_pct": 92.1,
+        "src_voiced_pct": 90.44,
+        "out_rms": 0.1634,
+        "out_peak": 0.9156,
+        "hiss_py": {
+          "vowel": {
+            "frames": 1371,
+            "floor_delta_db": [
+              -0.804,
+              -0.539,
+              2.386,
+              8.825
+            ],
+            "band_delta_db": [
+              -1.378,
+              -1.196,
+              1.443,
+              8.674
+            ]
+          },
+          "sibilant": {
+            "frames": 155,
+            "floor_delta_db": [
+              -4.032,
+              -0.354,
+              3.884,
+              6.915
+            ],
+            "band_delta_db": [
+              -4.098,
+              -0.455,
+              3.859,
+              7.077
+            ]
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "soft_clip_drive25": {
+        "ecapa_tgt": 0.69124,
+        "ecapa_src": 0.18952,
+        "ecapa_margin": 0.50172,
+        "cents": 7.0308,
+        "over100_pct": 2.3342,
+        "voicing_err_pct": 5.0317,
+        "bw_hz": 16882.0,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -23.431,
+        "sibil": -6.989,
+        "hiss90": 10.05,
+        "harmonicity": 0.98383,
+        "lv16000": -42.998,
+        "off1800": -25.743,
+        "rel1800": -7.986,
+        "off4300": -32.713,
+        "rel4300": -3.929,
+        "off8000": -28.964,
+        "rel8000": -3.304,
+        "out_voiced_pct": 94.47,
+        "src_voiced_pct": 90.44,
+        "out_rms": 0.1668,
+        "out_peak": 0.9184,
+        "hiss_py": {
+          "vowel": {
+            "frames": 1371,
+            "floor_delta_db": [
+              -1.204,
+              -0.763,
+              2.234,
+              8.654
+            ],
+            "band_delta_db": [
+              -2.237,
+              -1.436,
+              1.306,
+              8.497
+            ]
+          },
+          "sibilant": {
+            "frames": 155,
+            "floor_delta_db": [
+              -4.607,
+              -1.134,
+              2.834,
+              6.177
+            ],
+            "band_delta_db": [
+              -4.665,
+              -1.235,
+              2.848,
+              6.272
+            ]
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      }
+    },
+    "lovern_seg0": {
+      "reverb_rt60_06s": {
+        "ecapa_tgt": 0.85003,
+        "ecapa_src": 0.85003,
+        "ecapa_margin": 0.0,
+        "cents": 7.2255,
+        "over100_pct": 1.711,
+        "voicing_err_pct": 2.8286,
+        "bw_hz": 13038.4,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -27.582,
+        "sibil": -14.767,
+        "hiss90": 5.579,
+        "harmonicity": 0.95947,
+        "lv16000": -49.671,
+        "off1800": -26.054,
+        "rel1800": -8.171,
+        "off4300": -37.533,
+        "rel4300": -3.903,
+        "off8000": -32.23,
+        "rel8000": -3.265,
+        "out_voiced_pct": 89.85,
+        "src_voiced_pct": 88.02,
+        "out_rms": 0.1368,
+        "out_peak": 0.7116,
+        "hiss_py": {
+          "vowel": {
+            "frames": 468,
+            "floor_delta_db": [
+              0.689,
+              1.223,
+              0.553,
+              -0.356
+            ],
+            "band_delta_db": [
+              1.465,
+              1.002,
+              0.443,
+              -0.184
+            ]
+          },
+          "sibilant": {
+            "frames": 58,
+            "floor_delta_db": [
+              -0.771,
+              -0.775,
+              -0.334,
+              3.297
+            ],
+            "band_delta_db": [
+              -0.773,
+              -0.732,
+              -0.399,
+              3.116
+            ]
+          },
+          "breath": {
+            "frames": 14,
+            "floor_delta_db": [
+              -0.283,
+              -0.72,
+              -0.567,
+              2.513
+            ],
+            "band_delta_db": [
+              -0.291,
+              -0.72,
+              -0.598,
+              2.428
+            ]
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "bleed_pink_15db": {
+        "ecapa_tgt": 0.85087,
+        "ecapa_src": 0.85087,
+        "ecapa_margin": 0.0,
+        "cents": 6.8942,
+        "over100_pct": 2.277,
+        "voicing_err_pct": 5.4908,
+        "bw_hz": 13318.3,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -27.001,
+        "sibil": -13.782,
+        "hiss90": 6.191,
+        "harmonicity": 0.96036,
+        "lv16000": -49.212,
+        "off1800": -25.556,
+        "rel1800": -8.023,
+        "off4300": -36.705,
+        "rel4300": -3.868,
+        "off8000": -31.453,
+        "rel8000": -3.221,
+        "out_voiced_pct": 92.85,
+        "src_voiced_pct": 88.02,
+        "out_rms": 0.1337,
+        "out_peak": 0.7,
+        "hiss_py": {
+          "vowel": {
+            "frames": 468,
+            "floor_delta_db": [
+              1.323,
+              1.823,
+              1.07,
+              -0.129
+            ],
+            "band_delta_db": [
+              1.95,
+              1.631,
+              0.98,
+              0.1
+            ]
+          },
+          "sibilant": {
+            "frames": 58,
+            "floor_delta_db": [
+              0.235,
+              0.156,
+              0.909,
+              4.576
+            ],
+            "band_delta_db": [
+              0.238,
+              0.182,
+              0.891,
+              4.379
+            ]
+          },
+          "breath": {
+            "frames": 14,
+            "floor_delta_db": [
+              1.146,
+              0.366,
+              0.999,
+              4.607
+            ],
+            "band_delta_db": [
+              1.139,
+              0.366,
+              0.969,
+              4.554
+            ]
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "bleed_pink_10db": {
+        "ecapa_tgt": 0.84196,
+        "ecapa_src": 0.84196,
+        "ecapa_margin": 0.0,
+        "cents": 6.6966,
+        "over100_pct": 2.0833,
+        "voicing_err_pct": 5.3245,
+        "bw_hz": 13598.2,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -25.829,
+        "sibil": -12.053,
+        "hiss90": 6.916,
+        "harmonicity": 0.96317,
+        "lv16000": -48.095,
+        "off1800": -25.288,
+        "rel1800": -8.2,
+        "off4300": -35.657,
+        "rel4300": -3.912,
+        "off8000": -30.303,
+        "rel8000": -3.221,
+        "out_voiced_pct": 93.01,
+        "src_voiced_pct": 88.02,
+        "out_rms": 0.1281,
+        "out_peak": 0.6801,
+        "hiss_py": {
+          "vowel": {
+            "frames": 468,
+            "floor_delta_db": [
+              2.141,
+              3.005,
+              1.681,
+              0.586
+            ],
+            "band_delta_db": [
+              2.907,
+              2.79,
+              1.592,
+              0.815
+            ]
+          },
+          "sibilant": {
+            "frames": 58,
+            "floor_delta_db": [
+              1.669,
+              1.715,
+              2.332,
+              5.847
+            ],
+            "band_delta_db": [
+              1.634,
+              1.739,
+              2.261,
+              5.631
+            ]
+          },
+          "breath": {
+            "frames": 14,
+            "floor_delta_db": [
+              3.955,
+              3.083,
+              3.156,
+              6.52
+            ],
+            "band_delta_db": [
+              3.964,
+              3.083,
+              3.142,
+              6.454
+            ]
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "narrowband_250_3800": {
+        "ecapa_tgt": 0.84953,
+        "ecapa_src": 0.84953,
+        "ecapa_margin": 0.0,
+        "cents": 6.7138,
+        "over100_pct": 5.754,
+        "voicing_err_pct": 5.3245,
+        "bw_hz": 9453.1,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -29.056,
+        "sibil": -22.157,
+        "hiss90": 5.39,
+        "harmonicity": 0.95243,
+        "lv16000": -50.766,
+        "off1800": -25.286,
+        "rel1800": -7.138,
+        "off4300": -38.691,
+        "rel4300": -3.731,
+        "off8000": -33.873,
+        "rel8000": -3.257,
+        "out_voiced_pct": 85.02,
+        "src_voiced_pct": 88.02,
+        "out_rms": 0.1432,
+        "out_peak": 0.718,
+        "hiss_py": {
+          "vowel": {
+            "frames": 468,
+            "floor_delta_db": [
+              0.262,
+              -0.142,
+              -1.825,
+              -1.417
+            ],
+            "band_delta_db": [
+              0.874,
+              -0.41,
+              -1.949,
+              -1.163
+            ]
+          },
+          "sibilant": {
+            "frames": 58,
+            "floor_delta_db": [
+              -8.811,
+              -10.347,
+              -10.236,
+              -5.058
+            ],
+            "band_delta_db": [
+              -8.815,
+              -10.347,
+              -10.3,
+              -5.245
+            ]
+          },
+          "breath": {
+            "frames": 14,
+            "floor_delta_db": [
+              -5.924,
+              -9.595,
+              -9.876,
+              -4.29
+            ],
+            "band_delta_db": [
+              -5.9,
+              -9.595,
+              -9.905,
+              -4.365
+            ]
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "harsh_eq_3k": {
+        "ecapa_tgt": 0.85002,
+        "ecapa_src": 0.85002,
+        "ecapa_margin": 0.0,
+        "cents": 7.6704,
+        "over100_pct": 1.1385,
+        "voicing_err_pct": 3.1614,
+        "bw_hz": 13458.3,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -27.609,
+        "sibil": -13.383,
+        "hiss90": 5.97,
+        "harmonicity": 0.9582,
+        "lv16000": -49.701,
+        "off1800": -25.909,
+        "rel1800": -7.786,
+        "off4300": -37.639,
+        "rel4300": -3.792,
+        "off8000": -32.004,
+        "rel8000": -3.301,
+        "out_voiced_pct": 90.52,
+        "src_voiced_pct": 88.02,
+        "out_rms": 0.1305,
+        "out_peak": 0.6667,
+        "hiss_py": {
+          "vowel": {
+            "frames": 468,
+            "floor_delta_db": [
+              1.336,
+              1.591,
+              0.967,
+              -0.041
+            ],
+            "band_delta_db": [
+              1.665,
+              1.405,
+              0.856,
+              0.085
+            ]
+          },
+          "sibilant": {
+            "frames": 58,
+            "floor_delta_db": [
+              1.152,
+              0.72,
+              1.246,
+              4.797
+            ],
+            "band_delta_db": [
+              1.157,
+              0.762,
+              1.221,
+              4.644
+            ]
+          },
+          "breath": {
+            "frames": 14,
+            "floor_delta_db": [
+              1.263,
+              0.3,
+              0.622,
+              4.401
+            ],
+            "band_delta_db": [
+              1.281,
+              0.3,
+              0.591,
+              4.313
+            ]
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      },
+      "soft_clip_drive25": {
+        "ecapa_tgt": 0.8429,
+        "ecapa_src": 0.8429,
+        "ecapa_margin": 0.0,
+        "cents": 6.0913,
+        "over100_pct": 1.3258,
+        "voicing_err_pct": 3.6606,
+        "bw_hz": 13512.1,
+        "silence": null,
+        "silence6k": null,
+        "voice6k": -26.659,
+        "sibil": -13.309,
+        "hiss90": 6.09,
+        "harmonicity": 0.96018,
+        "lv16000": -48.932,
+        "off1800": -26.004,
+        "rel1800": -8.298,
+        "off4300": -36.83,
+        "rel4300": -3.966,
+        "off8000": -31.374,
+        "rel8000": -3.216,
+        "out_voiced_pct": 91.35,
+        "src_voiced_pct": 88.02,
+        "out_rms": 0.1307,
+        "out_peak": 0.588,
+        "hiss_py": {
+          "vowel": {
+            "frames": 468,
+            "floor_delta_db": [
+              1.33,
+              2.139,
+              1.081,
+              -0.176
+            ],
+            "band_delta_db": [
+              2.003,
+              1.979,
+              0.982,
+              -0.045
+            ]
+          },
+          "sibilant": {
+            "frames": 58,
+            "floor_delta_db": [
+              0.548,
+              0.693,
+              1.298,
+              4.888
+            ],
+            "band_delta_db": [
+              0.583,
+              0.771,
+              1.218,
+              4.684
+            ]
+          },
+          "breath": {
+            "frames": 14,
+            "floor_delta_db": [
+              1.032,
+              0.695,
+              1.16,
+              4.709
+            ],
+            "band_delta_db": [
+              1.136,
+              0.695,
+              1.131,
+              4.62
+            ]
+          },
+          "pause": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          }
+        }
+      }
+    }
+  },
+  "scen9_dynamic_range": {
+    "alive_quiet_m24db": {
+      "ecapa_tgt": 0.69702,
+      "ecapa_src": 0.19338,
+      "ecapa_margin": 0.50364,
+      "cents": 7.6601,
+      "over100_pct": 2.7038,
+      "voicing_err_pct": 3.6654,
+      "bw_hz": 16871.3,
+      "silence": -68.056,
+      "silence6k": -143.755,
+      "voice6k": -23.577,
+      "sibil": -7.322,
+      "hiss90": 10.58,
+      "harmonicity": 0.98125,
+      "lv16000": -42.855,
+      "off1800": -25.204,
+      "rel1800": -7.521,
+      "off4300": -33.024,
+      "rel4300": -3.931,
+      "off8000": -29.115,
+      "rel8000": -3.274,
+      "out_voiced_pct": 84.27,
+      "src_voiced_pct": 82.07,
+      "out_rms": 0.1463,
+      "out_peak": 0.9166,
+      "hiss_py": {
+        "vowel": {
+          "frames": 1268,
+          "floor_delta_db": [
+            -0.764,
+            -0.898,
+            2.373,
+            9.403
+          ],
+          "band_delta_db": [
+            -1.662,
+            -1.526,
+            1.397,
+            9.236
+          ]
+        },
+        "sibilant": {
+          "frames": 140,
+          "floor_delta_db": [
+            -4.581,
+            -0.848,
+            3.574,
+            8.143
+          ],
+          "band_delta_db": [
+            -4.623,
+            -0.958,
+            3.545,
+            8.144
+          ]
+        },
+        "breath": {
+          "frames": 0,
+          "floor_delta_db": null,
+          "band_delta_db": null
+        },
+        "pause": {
+          "frames": 295,
+          "floor_delta_db": [
+            -0.54,
+            -0.54,
+            -0.54,
+            -0.54
+          ],
+          "band_delta_db": [
+            -0.54,
+            -0.54,
+            -0.54,
+            -0.54
+          ]
+        }
+      },
+      "tail_3s_db": -56.43
+    },
+    "lov0_quiet_m24db": {
+      "ecapa_tgt": 0.84369,
+      "ecapa_src": 0.84369,
+      "ecapa_margin": 0.0,
+      "cents": 7.3784,
+      "over100_pct": 0.9506,
+      "voicing_err_pct": 3.9933,
+      "bw_hz": 13059.9,
+      "silence": null,
+      "silence6k": null,
+      "voice6k": -27.613,
+      "sibil": -14.919,
+      "hiss90": 5.664,
+      "harmonicity": 0.95948,
+      "lv16000": -49.488,
+      "off1800": -25.893,
+      "rel1800": -7.891,
+      "off4300": -37.554,
+      "rel4300": -3.865,
+      "off8000": -32.134,
+      "rel8000": -3.233,
+      "out_voiced_pct": 91.01,
+      "src_voiced_pct": 88.02,
+      "out_rms": 0.126,
+      "out_peak": 0.6303,
+      "hiss_py": {
+        "vowel": {
+          "frames": 468,
+          "floor_delta_db": [
+            0.728,
+            1.487,
+            0.762,
+            -0.269
+          ],
+          "band_delta_db": [
+            1.491,
+            1.346,
+            0.681,
+            -0.144
+          ]
+        },
+        "sibilant": {
+          "frames": 58,
+          "floor_delta_db": [
+            -0.772,
+            -0.921,
+            -0.163,
+            3.658
+          ],
+          "band_delta_db": [
+            -0.752,
+            -0.862,
+            -0.191,
+            3.431
+          ]
+        },
+        "breath": {
+          "frames": 14,
+          "floor_delta_db": [
+            -0.917,
+            -1.496,
+            -0.766,
+            2.303
+          ],
+          "band_delta_db": [
+            -0.868,
+            -1.375,
+            -0.723,
+            2.268
+          ]
+        },
+        "pause": {
+          "frames": 0,
+          "floor_delta_db": null,
+          "band_delta_db": null
+        }
+      }
+    },
+    "alive_hot_clip_p6db": {
+      "ecapa_tgt": 0.70107,
+      "ecapa_src": 0.19004,
+      "ecapa_margin": 0.51103,
+      "cents": 7.3626,
+      "over100_pct": 2.3023,
+      "voicing_err_pct": 4.5651,
+      "bw_hz": 16849.7,
+      "silence": null,
+      "silence6k": null,
+      "voice6k": -23.987,
+      "sibil": -7.181,
+      "hiss90": 9.611,
+      "harmonicity": 0.98356,
+      "lv16000": -43.224,
+      "off1800": -25.688,
+      "rel1800": -8.113,
+      "off4300": -33.375,
+      "rel4300": -3.945,
+      "off8000": -29.374,
+      "rel8000": -3.321,
+      "out_voiced_pct": 93.6,
+      "src_voiced_pct": 90.44,
+      "out_rms": 0.1661,
+      "out_peak": 0.9293,
+      "hiss_py": {
+        "vowel": {
+          "frames": 1371,
+          "floor_delta_db": [
+            -1.165,
+            -0.948,
+            2.078,
+            8.628
+          ],
+          "band_delta_db": [
+            -2.041,
+            -1.613,
+            1.115,
+            8.475
+          ]
+        },
+        "sibilant": {
+          "frames": 155,
+          "floor_delta_db": [
+            -4.644,
+            -1.13,
+            2.976,
+            6.036
+          ],
+          "band_delta_db": [
+            -4.693,
+            -1.23,
+            2.961,
+            6.163
+          ]
+        },
+        "breath": {
+          "frames": 0,
+          "floor_delta_db": null,
+          "band_delta_db": null
+        },
+        "pause": {
+          "frames": 0,
+          "floor_delta_db": null,
+          "band_delta_db": null
+        }
+      }
+    }
+  },
+  "scen10_chunk_seams": {
+    "lovern_held_30s": {
+      "n_boundaries_active": 10,
+      "interior_median_mel_l1": 0.2999,
+      "interior_p95_mel_l1": 0.7794,
+      "boundary_mean_max_mel_l1": 0.6666,
+      "boundary_peak_mel_l1": 1.142,
+      "interior_median_rms_db_jump": 1.2436,
+      "boundary_mean_max_rms_db_jump": 5.9679,
+      "boundary_peak_rms_db_jump": 12.747
+    },
+    "alive_30s": {
+      "n_boundaries_active": 10,
+      "interior_median_mel_l1": 0.3329,
+      "interior_p95_mel_l1": 0.66,
+      "boundary_mean_max_mel_l1": 0.6118,
+      "boundary_peak_mel_l1": 1.5302,
+      "interior_median_rms_db_jump": 0.8616,
+      "boundary_mean_max_rms_db_jump": 4.3428,
+      "boundary_peak_rms_db_jump": 10.8185
+    },
+    "single_vs_chunked_45_60s_mel_diff_db": 1.635
+  },
+  "scen11_cfg_ablation": {
+    "pref08": {
+      "main": {
+        "ecapa_tgt": 0.54208,
+        "ecapa_src": 0.23055,
+        "ecapa_margin": 0.31154,
+        "cents": 6.63403,
+        "over100_pct": 2.49403,
+        "voicing_err_pct": 2.67685,
+        "bw_hz": 16024.3,
+        "silence": -46.2846,
+        "silence6k": -67.6496,
+        "voice6k": -22.6075,
+        "sibil": -11.74817,
+        "hiss90": 3.90567,
+        "harmonicity": 0.98757,
+        "off1800": -27.88317,
+        "rel1800": -11.5395,
+        "off4300": -33.5575,
+        "rel4300": -5.88767,
+        "off8000": -29.49417,
+        "rel8000": -4.00817,
+        "lv16000": -43.10767,
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 7276,
+            "mean_floor_delta_db": [
+              -2.576,
+              -3.087,
+              -0.283,
+              0.205
+            ],
+            "mean_band_delta_db": [
+              -2.628,
+              -3.097,
+              -0.794,
+              0.159
+            ]
+          },
+          "sibilant": {
+            "total_frames": 1256,
+            "mean_floor_delta_db": [
+              -4.804,
+              0.005,
+              2.306,
+              2.884
+            ],
+            "mean_band_delta_db": [
+              -5.161,
+              -0.104,
+              2.258,
+              2.87
+            ]
+          },
+          "breath": {
+            "total_frames": 445,
+            "mean_floor_delta_db": [
+              -1.687,
+              1.62,
+              0.044,
+              -0.061
+            ],
+            "mean_band_delta_db": [
+              -1.832,
+              1.492,
+              -0.079,
+              -0.022
+            ]
+          },
+          "pause": {
+            "total_frames": 739,
+            "mean_floor_delta_db": [
+              4.487,
+              2.885,
+              -2.435,
+              -5.471
+            ],
+            "mean_band_delta_db": [
+              4.177,
+              2.087,
+              -3.282,
+              -5.82
+            ]
+          }
+        },
+        "mean_rtf": 0.042,
+        "mel_bias_db": {
+          "n_voiced_active_frames": 12760,
+          "0_1k": 0.2878,
+          "1_4k": -0.3667,
+          "4_6k": -3.701,
+          "6_8k": -3.3709,
+          "8_12k": -0.6417,
+          "12_16k": 1.5811
+        }
+      },
+      "lovern_self_recon": {
+        "orig_vs_tgt_centroid_mean": 0.8774,
+        "rec_vs_tgt_centroid_mean": 0.8478,
+        "rec_vs_orig_ecapa_mean": 0.8827,
+        "rec_vs_tgt_per_seg": [
+          0.8465,
+          0.8765,
+          0.8386,
+          0.8412,
+          0.856,
+          0.828
+        ],
+        "rec_vs_orig_per_seg": [
+          0.8582,
+          0.8941,
+          0.8908,
+          0.871,
+          0.8861,
+          0.8958
+        ],
+        "mel_bias_db": {
+          "n_voiced_active_frames": 2750,
+          "0_1k": -1.231,
+          "1_4k": -0.9306,
+          "4_6k": 0.1513,
+          "6_8k": 0.404,
+          "8_12k": -0.5764,
+          "12_16k": -0.8801
+        },
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 2791,
+            "mean_floor_delta_db": [
+              1.216,
+              0.529,
+              -0.238,
+              0.059
+            ],
+            "mean_band_delta_db": [
+              2.015,
+              0.6,
+              -0.34,
+              0.17
+            ]
+          },
+          "sibilant": {
+            "total_frames": 272,
+            "mean_floor_delta_db": [
+              -0.872,
+              -0.488,
+              0.47,
+              3.306
+            ],
+            "mean_band_delta_db": [
+              -0.863,
+              -0.509,
+              0.424,
+              3.125
+            ]
+          },
+          "breath": {
+            "total_frames": 86,
+            "mean_floor_delta_db": [
+              0.197,
+              -0.115,
+              -1.211,
+              2.295
+            ],
+            "mean_band_delta_db": [
+              0.179,
+              -0.125,
+              -1.307,
+              2.293
+            ]
+          },
+          "pause": {
+            "total_frames": 5,
+            "mean_floor_delta_db": [
+              7.958,
+              8.548,
+              7.446,
+              8.175
+            ],
+            "mean_band_delta_db": [
+              7.958,
+              8.548,
+              7.446,
+              8.175
+            ]
+          }
+        }
+      }
+    },
+    "self08": {
+      "main": {
+        "ecapa_tgt": 0.54065,
+        "ecapa_src": 0.22726,
+        "ecapa_margin": 0.31339,
+        "cents": 6.64567,
+        "over100_pct": 2.51875,
+        "voicing_err_pct": 2.79352,
+        "bw_hz": 16002.75,
+        "silence": -46.1714,
+        "silence6k": -67.4294,
+        "voice6k": -22.64967,
+        "sibil": -11.72267,
+        "hiss90": 3.81067,
+        "harmonicity": 0.98757,
+        "off1800": -27.937,
+        "rel1800": -11.81167,
+        "off4300": -33.79633,
+        "rel4300": -6.08817,
+        "off8000": -29.6835,
+        "rel8000": -4.0525,
+        "lv16000": -43.35583,
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 7276,
+            "mean_floor_delta_db": [
+              -2.563,
+              -3.251,
+              -0.477,
+              0.006
+            ],
+            "mean_band_delta_db": [
+              -2.508,
+              -3.197,
+              -0.985,
+              -0.046
+            ]
+          },
+          "sibilant": {
+            "total_frames": 1256,
+            "mean_floor_delta_db": [
+              -4.792,
+              -0.016,
+              2.252,
+              2.817
+            ],
+            "mean_band_delta_db": [
+              -5.142,
+              -0.119,
+              2.208,
+              2.793
+            ]
+          },
+          "breath": {
+            "total_frames": 445,
+            "mean_floor_delta_db": [
+              -1.932,
+              1.563,
+              -0.029,
+              -0.177
+            ],
+            "mean_band_delta_db": [
+              -2.057,
+              1.427,
+              -0.157,
+              -0.142
+            ]
+          },
+          "pause": {
+            "total_frames": 739,
+            "mean_floor_delta_db": [
+              4.634,
+              2.986,
+              -2.516,
+              -5.48
+            ],
+            "mean_band_delta_db": [
+              4.302,
+              2.193,
+              -3.352,
+              -5.851
+            ]
+          }
+        },
+        "mean_rtf": 0.0396,
+        "mel_bias_db": {
+          "n_voiced_active_frames": 12760,
+          "0_1k": 0.171,
+          "1_4k": -0.2975,
+          "4_6k": -3.616,
+          "6_8k": -3.4031,
+          "8_12k": -0.7934,
+          "12_16k": 1.3635
+        }
+      },
+      "lovern_self_recon": {
+        "orig_vs_tgt_centroid_mean": 0.8774,
+        "rec_vs_tgt_centroid_mean": 0.844,
+        "rec_vs_orig_ecapa_mean": 0.8895,
+        "rec_vs_tgt_per_seg": [
+          0.8472,
+          0.8689,
+          0.8328,
+          0.8458,
+          0.8551,
+          0.814
+        ],
+        "rec_vs_orig_per_seg": [
+          0.8696,
+          0.8956,
+          0.8955,
+          0.8813,
+          0.8936,
+          0.9011
+        ],
+        "mel_bias_db": {
+          "n_voiced_active_frames": 2750,
+          "0_1k": -1.1453,
+          "1_4k": -0.8285,
+          "4_6k": 0.1952,
+          "6_8k": 0.39,
+          "8_12k": -0.6205,
+          "12_16k": -0.9944
+        },
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 2791,
+            "mean_floor_delta_db": [
+              1.306,
+              0.478,
+              -0.394,
+              -0.022
+            ],
+            "mean_band_delta_db": [
+              2.038,
+              0.54,
+              -0.496,
+              0.065
+            ]
+          },
+          "sibilant": {
+            "total_frames": 272,
+            "mean_floor_delta_db": [
+              -0.981,
+              -0.492,
+              0.428,
+              3.21
+            ],
+            "mean_band_delta_db": [
+              -0.954,
+              -0.511,
+              0.386,
+              3.027
+            ]
+          },
+          "breath": {
+            "total_frames": 86,
+            "mean_floor_delta_db": [
+              0.081,
+              -0.131,
+              -1.268,
+              2.248
+            ],
+            "mean_band_delta_db": [
+              0.083,
+              -0.137,
+              -1.393,
+              2.209
+            ]
+          },
+          "pause": {
+            "total_frames": 5,
+            "mean_floor_delta_db": [
+              7.671,
+              9.391,
+              6.429,
+              8.987
+            ],
+            "mean_band_delta_db": [
+              7.671,
+              9.391,
+              6.429,
+              8.987
+            ]
+          }
+        }
+      },
+      "vs_female_-6st": {
+        "ecapa_tgt": 0.09138,
+        "ecapa_src": 0.42483,
+        "ecapa_margin": -0.33345,
+        "cents": 7.5136,
+        "over100_pct": 0.4666,
+        "voicing_err_pct": 0.7937,
+        "bw_hz": 9593.0,
+        "silence": -47.499,
+        "silence6k": -61.791,
+        "voice6k": -28.333,
+        "sibil": -99.0,
+        "hiss90": 17.242,
+        "harmonicity": 0.99781,
+        "lv16000": -49.345,
+        "off1800": -37.427,
+        "rel1800": -16.271,
+        "off4300": -37.22,
+        "rel4300": -7.992,
+        "off8000": -38.584,
+        "rel8000": -4.506,
+        "out_voiced_pct": 73.7,
+        "src_voiced_pct": 72.9,
+        "out_rms": 0.1011,
+        "out_peak": 0.787,
+        "hiss_py": {
+          "vowel": {
+            "frames": 620,
+            "floor_delta_db": [
+              11.752,
+              12.111,
+              13.587,
+              12.003
+            ],
+            "band_delta_db": [
+              6.116,
+              10.973,
+              12.37,
+              12.304
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 225,
+            "floor_delta_db": [
+              10.288,
+              11.818,
+              9.156,
+              -1.404
+            ],
+            "band_delta_db": [
+              9.563,
+              11.778,
+              9.071,
+              -1.374
+            ]
+          }
+        }
+      },
+      "emvd_+12st": {
+        "ecapa_tgt": 0.19473,
+        "ecapa_src": 0.27851,
+        "ecapa_margin": -0.08378,
+        "cents": 4.419,
+        "over100_pct": 4.1262,
+        "voicing_err_pct": 1.2623,
+        "bw_hz": 13286.0,
+        "silence": -53.195,
+        "silence6k": -99.46,
+        "voice6k": -21.714,
+        "sibil": -14.182,
+        "hiss90": 7.165,
+        "harmonicity": 0.99465,
+        "lv16000": -43.331,
+        "off1800": -27.531,
+        "rel1800": -15.767,
+        "off4300": -32.167,
+        "rel4300": -7.759,
+        "off8000": -29.968,
+        "rel8000": -5.892,
+        "out_voiced_pct": 87.03,
+        "src_voiced_pct": 87.59,
+        "out_rms": 0.1405,
+        "out_peak": 0.7636,
+        "hiss_py": {
+          "vowel": {
+            "frames": 243,
+            "floor_delta_db": [
+              0.582,
+              0.229,
+              4.143,
+              7.995
+            ],
+            "band_delta_db": [
+              3.449,
+              1.128,
+              4.051,
+              8.227
+            ]
+          },
+          "sibilant": {
+            "frames": 30,
+            "floor_delta_db": [
+              -2.689,
+              1.578,
+              12.126,
+              17.799
+            ],
+            "band_delta_db": [
+              -2.784,
+              1.523,
+              12.039,
+              17.803
+            ]
+          },
+          "breath": {
+            "frames": 8,
+            "floor_delta_db": [
+              3.164,
+              9.384,
+              18.275,
+              20.343
+            ],
+            "band_delta_db": [
+              3.155,
+              9.535,
+              18.143,
+              20.327
+            ]
+          },
+          "pause": {
+            "frames": 110,
+            "floor_delta_db": [
+              0.859,
+              5.173,
+              13.042,
+              10.645
+            ],
+            "band_delta_db": [
+              1.086,
+              4.889,
+              12.889,
+              10.772
+            ]
+          }
+        }
+      }
+    },
+    "dry": {
+      "main": {
+        "ecapa_tgt": 0.52171,
+        "ecapa_src": 0.24546,
+        "ecapa_margin": 0.27626,
+        "cents": 6.96605,
+        "over100_pct": 2.60677,
+        "voicing_err_pct": 2.66022,
+        "bw_hz": 16155.28333,
+        "silence": -46.0986,
+        "silence6k": -66.3858,
+        "voice6k": -22.0605,
+        "sibil": -11.21267,
+        "hiss90": 4.28267,
+        "harmonicity": 0.98323,
+        "off1800": -26.55183,
+        "rel1800": -10.56983,
+        "off4300": -32.28517,
+        "rel4300": -5.236,
+        "off8000": -28.53383,
+        "rel8000": -3.78917,
+        "lv16000": -41.9005,
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 7276,
+            "mean_floor_delta_db": [
+              -2.083,
+              -2.3,
+              0.323,
+              1.184
+            ],
+            "mean_band_delta_db": [
+              -2.66,
+              -2.565,
+              -0.199,
+              1.165
+            ]
+          },
+          "sibilant": {
+            "total_frames": 1256,
+            "mean_floor_delta_db": [
+              -3.76,
+              0.406,
+              2.571,
+              3.448
+            ],
+            "mean_band_delta_db": [
+              -4.132,
+              0.292,
+              2.505,
+              3.451
+            ]
+          },
+          "breath": {
+            "total_frames": 445,
+            "mean_floor_delta_db": [
+              -1.659,
+              1.784,
+              0.219,
+              0.538
+            ],
+            "mean_band_delta_db": [
+              -1.801,
+              1.668,
+              0.07,
+              0.606
+            ]
+          },
+          "pause": {
+            "total_frames": 739,
+            "mean_floor_delta_db": [
+              4.228,
+              3.229,
+              -1.942,
+              -4.405
+            ],
+            "mean_band_delta_db": [
+              3.695,
+              2.433,
+              -2.792,
+              -4.766
+            ]
+          }
+        },
+        "mean_rtf": 0.0259,
+        "mel_bias_db": {
+          "n_voiced_active_frames": 12760,
+          "0_1k": 0.7347,
+          "1_4k": -0.3423,
+          "4_6k": -3.8156,
+          "6_8k": -2.8434,
+          "8_12k": -0.5574,
+          "12_16k": 1.5635
+        }
+      },
+      "lovern_self_recon": {
+        "orig_vs_tgt_centroid_mean": 0.8774,
+        "rec_vs_tgt_centroid_mean": 0.8507,
+        "rec_vs_orig_ecapa_mean": 0.8873,
+        "rec_vs_tgt_per_seg": [
+          0.8564,
+          0.8614,
+          0.8466,
+          0.853,
+          0.8576,
+          0.8291
+        ],
+        "rec_vs_orig_per_seg": [
+          0.863,
+          0.902,
+          0.8915,
+          0.881,
+          0.9012,
+          0.885
+        ],
+        "mel_bias_db": {
+          "n_voiced_active_frames": 2750,
+          "0_1k": -1.3731,
+          "1_4k": -1.5207,
+          "4_6k": -0.5578,
+          "6_8k": 0.1389,
+          "8_12k": -0.9875,
+          "12_16k": -1.2297
+        },
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 2791,
+            "mean_floor_delta_db": [
+              1.027,
+              0.674,
+              -0.116,
+              0.987
+            ],
+            "mean_band_delta_db": [
+              1.476,
+              0.607,
+              -0.226,
+              1.08
+            ]
+          },
+          "sibilant": {
+            "total_frames": 272,
+            "mean_floor_delta_db": [
+              -0.889,
+              -0.428,
+              0.388,
+              3.649
+            ],
+            "mean_band_delta_db": [
+              -0.904,
+              -0.448,
+              0.362,
+              3.447
+            ]
+          },
+          "breath": {
+            "total_frames": 86,
+            "mean_floor_delta_db": [
+              0.129,
+              -0.136,
+              -1.256,
+              2.86
+            ],
+            "mean_band_delta_db": [
+              0.097,
+              -0.137,
+              -1.375,
+              2.926
+            ]
+          },
+          "pause": {
+            "total_frames": 5,
+            "mean_floor_delta_db": [
+              9.881,
+              9.758,
+              9.213,
+              9.638
+            ],
+            "mean_band_delta_db": [
+              9.881,
+              9.758,
+              9.213,
+              9.638
+            ]
+          }
+        }
+      },
+      "vs_female_-6st": {
+        "ecapa_tgt": 0.07828,
+        "ecapa_src": 0.46564,
+        "ecapa_margin": -0.38736,
+        "cents": 7.6772,
+        "over100_pct": 0.6221,
+        "voicing_err_pct": 0.6803,
+        "bw_hz": 7956.5,
+        "silence": -47.957,
+        "silence6k": -61.696,
+        "voice6k": -29.52,
+        "sibil": -99.0,
+        "hiss90": 16.951,
+        "harmonicity": 0.9977,
+        "lv16000": -48.942,
+        "off1800": -38.421,
+        "rel1800": -14.568,
+        "off4300": -38.408,
+        "rel4300": -6.659,
+        "off8000": -39.131,
+        "rel8000": -4.023,
+        "out_voiced_pct": 73.58,
+        "src_voiced_pct": 72.9,
+        "out_rms": 0.1004,
+        "out_peak": 0.7114,
+        "hiss_py": {
+          "vowel": {
+            "frames": 620,
+            "floor_delta_db": [
+              12.236,
+              12.902,
+              14.625,
+              13.452
+            ],
+            "band_delta_db": [
+              6.362,
+              11.416,
+              13.387,
+              13.608
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 225,
+            "floor_delta_db": [
+              7.913,
+              11.353,
+              9.047,
+              -0.641
+            ],
+            "band_delta_db": [
+              7.342,
+              11.346,
+              8.962,
+              -0.601
+            ]
+          }
+        }
+      },
+      "emvd_+12st": {
+        "ecapa_tgt": 0.17911,
+        "ecapa_src": 0.38599,
+        "ecapa_margin": -0.20688,
+        "cents": 4.2426,
+        "over100_pct": 4.0717,
+        "voicing_err_pct": 1.7532,
+        "bw_hz": 13307.5,
+        "silence": -52.54,
+        "silence6k": -99.967,
+        "voice6k": -19.909,
+        "sibil": -13.197,
+        "hiss90": 7.432,
+        "harmonicity": 0.98421,
+        "lv16000": -40.853,
+        "off1800": -23.722,
+        "rel1800": -11.365,
+        "off4300": -29.122,
+        "rel4300": -5.719,
+        "off8000": -27.939,
+        "rel8000": -4.153,
+        "out_voiced_pct": 86.4,
+        "src_voiced_pct": 87.59,
+        "out_rms": 0.122,
+        "out_peak": 0.6517,
+        "hiss_py": {
+          "vowel": {
+            "frames": 243,
+            "floor_delta_db": [
+              2.41,
+              1.711,
+              5.821,
+              10.192
+            ],
+            "band_delta_db": [
+              3.086,
+              1.795,
+              5.721,
+              10.562
+            ]
+          },
+          "sibilant": {
+            "frames": 30,
+            "floor_delta_db": [
+              -1.874,
+              2.312,
+              12.953,
+              19.344
+            ],
+            "band_delta_db": [
+              -1.906,
+              2.257,
+              12.84,
+              19.394
+            ]
+          },
+          "breath": {
+            "frames": 8,
+            "floor_delta_db": [
+              3.148,
+              10.331,
+              18.85,
+              21.382
+            ],
+            "band_delta_db": [
+              3.139,
+              10.349,
+              18.718,
+              21.476
+            ]
+          },
+          "pause": {
+            "frames": 110,
+            "floor_delta_db": [
+              0.642,
+              5.89,
+              14.6,
+              12.936
+            ],
+            "band_delta_db": [
+              0.911,
+              5.805,
+              14.474,
+              13.08
+            ]
+          }
+        }
+      }
+    }
+  },
+  "scen12_ode_steps": {
+    "4": {
+      "ecapa_tgt": 0.54056,
+      "ecapa_src": 0.23585,
+      "ecapa_margin": 0.30471,
+      "cents": 6.65442,
+      "over100_pct": 2.49805,
+      "voicing_err_pct": 2.67133,
+      "bw_hz": 16026.08333,
+      "silence": -46.6284,
+      "silence6k": -67.2468,
+      "voice6k": -22.39283,
+      "sibil": -11.6655,
+      "hiss90": 4.18733,
+      "harmonicity": 0.98809,
+      "off1800": -28.41617,
+      "rel1800": -10.96117,
+      "off4300": -33.29283,
+      "rel4300": -5.37167,
+      "off8000": -28.78667,
+      "rel8000": -3.81683,
+      "lv16000": -42.25517,
+      "hiss_py": {
+        "vowel": {
+          "total_frames": 7276,
+          "mean_floor_delta_db": [
+            -3.162,
+            -2.692,
+            0.159,
+            0.661
+          ],
+          "mean_band_delta_db": [
+            -3.76,
+            -2.864,
+            -0.346,
+            0.614
+          ]
+        },
+        "sibilant": {
+          "total_frames": 1256,
+          "mean_floor_delta_db": [
+            -5.189,
+            0.03,
+            2.393,
+            2.796
+          ],
+          "mean_band_delta_db": [
+            -5.552,
+            -0.081,
+            2.357,
+            2.787
+          ]
+        },
+        "breath": {
+          "total_frames": 445,
+          "mean_floor_delta_db": [
+            -2.096,
+            1.731,
+            0.233,
+            0.026
+          ],
+          "mean_band_delta_db": [
+            -2.216,
+            1.603,
+            0.113,
+            0.039
+          ]
+        },
+        "pause": {
+          "total_frames": 739,
+          "mean_floor_delta_db": [
+            4.57,
+            3.033,
+            -2.372,
+            -5.377
+          ],
+          "mean_band_delta_db": [
+            4.108,
+            2.234,
+            -3.217,
+            -5.713
+          ]
+        }
+      },
+      "mean_rtf": 0.0217,
+      "mel_bias_db": {
+        "n_voiced_active_frames": 12760,
+        "0_1k": 1.2862,
+        "1_4k": -0.6422,
+        "4_6k": -3.3584,
+        "6_8k": -3.1232,
+        "8_12k": 0.1423,
+        "12_16k": 2.4569
+      }
+    },
+    "6": {
+      "ecapa_tgt": 0.54352,
+      "ecapa_src": 0.23328,
+      "ecapa_margin": 0.31024,
+      "cents": 6.60913,
+      "over100_pct": 2.50188,
+      "voicing_err_pct": 2.7102,
+      "bw_hz": 16036.86667,
+      "silence": -46.3814,
+      "silence6k": -67.5134,
+      "voice6k": -22.3775,
+      "sibil": -11.6535,
+      "hiss90": 4.14017,
+      "harmonicity": 0.98781,
+      "off1800": -28.17933,
+      "rel1800": -11.36533,
+      "off4300": -33.4695,
+      "rel4300": -5.71917,
+      "off8000": -29.0405,
+      "rel8000": -3.92233,
+      "lv16000": -42.64517,
+      "hiss_py": {
+        "vowel": {
+          "total_frames": 7276,
+          "mean_floor_delta_db": [
+            -2.772,
+            -2.846,
+            0.072,
+            0.513
+          ],
+          "mean_band_delta_db": [
+            -3.007,
+            -2.898,
+            -0.434,
+            0.448
+          ]
+        },
+        "sibilant": {
+          "total_frames": 1256,
+          "mean_floor_delta_db": [
+            -4.936,
+            0.049,
+            2.434,
+            2.964
+          ],
+          "mean_band_delta_db": [
+            -5.296,
+            -0.058,
+            2.389,
+            2.956
+          ]
+        },
+        "breath": {
+          "total_frames": 445,
+          "mean_floor_delta_db": [
+            -1.865,
+            1.672,
+            0.163,
+            0.021
+          ],
+          "mean_band_delta_db": [
+            -2.006,
+            1.544,
+            0.039,
+            0.062
+          ]
+        },
+        "pause": {
+          "total_frames": 739,
+          "mean_floor_delta_db": [
+            4.453,
+            3.014,
+            -2.314,
+            -5.257
+          ],
+          "mean_band_delta_db": [
+            4.112,
+            2.22,
+            -3.154,
+            -5.656
+          ]
+        }
+      },
+      "mean_rtf": 0.0263,
+      "mel_bias_db": {
+        "n_voiced_active_frames": 12760,
+        "0_1k": 0.5952,
+        "1_4k": -0.604,
+        "4_6k": -3.7044,
+        "6_8k": -3.2125,
+        "8_12k": -0.2055,
+        "12_16k": 2.1477
+      }
+    },
+    "8": {
+      "ecapa_tgt": 0.54199,
+      "ecapa_src": 0.23248,
+      "ecapa_margin": 0.30951,
+      "cents": 6.63922,
+      "over100_pct": 2.46108,
+      "voicing_err_pct": 2.68245,
+      "bw_hz": 16029.68333,
+      "silence": -46.269,
+      "silence6k": -67.637,
+      "voice6k": -22.47017,
+      "sibil": -11.67,
+      "hiss90": 4.038,
+      "harmonicity": 0.9878,
+      "off1800": -28.035,
+      "rel1800": -11.46567,
+      "off4300": -33.4965,
+      "rel4300": -5.83367,
+      "off8000": -29.2575,
+      "rel8000": -3.97383,
+      "lv16000": -42.91283,
+      "hiss_py": {
+        "vowel": {
+          "total_frames": 7276,
+          "mean_floor_delta_db": [
+            -2.631,
+            -2.947,
+            -0.09,
+            0.349
+          ],
+          "mean_band_delta_db": [
+            -2.756,
+            -2.968,
+            -0.598,
+            0.315
+          ]
+        },
+        "sibilant": {
+          "total_frames": 1256,
+          "mean_floor_delta_db": [
+            -4.857,
+            0.065,
+            2.409,
+            2.989
+          ],
+          "mean_band_delta_db": [
+            -5.209,
+            -0.043,
+            2.367,
+            2.971
+          ]
+        },
+        "breath": {
+          "total_frames": 445,
+          "mean_floor_delta_db": [
+            -1.759,
+            1.708,
+            0.113,
+            -0.073
+          ],
+          "mean_band_delta_db": [
+            -1.901,
+            1.574,
+            -0.001,
+            -0.001
+          ]
+        },
+        "pause": {
+          "total_frames": 739,
+          "mean_floor_delta_db": [
+            4.576,
+            3.028,
+            -2.331,
+            -5.34
+          ],
+          "mean_band_delta_db": [
+            4.223,
+            2.232,
+            -3.18,
+            -5.697
+          ]
+        }
+      },
+      "mean_rtf": 0.0308,
+      "mel_bias_db": {
+        "n_voiced_active_frames": 12760,
+        "0_1k": 0.3125,
+        "1_4k": -0.5946,
+        "4_6k": -3.8093,
+        "6_8k": -3.3633,
+        "8_12k": -0.4733,
+        "12_16k": 1.8059
+      }
+    },
+    "12": {
+      "ecapa_tgt": 0.54208,
+      "ecapa_src": 0.23055,
+      "ecapa_margin": 0.31154,
+      "cents": 6.63403,
+      "over100_pct": 2.49403,
+      "voicing_err_pct": 2.67685,
+      "bw_hz": 16024.3,
+      "silence": -46.2846,
+      "silence6k": -67.6496,
+      "voice6k": -22.6075,
+      "sibil": -11.74817,
+      "hiss90": 3.90567,
+      "harmonicity": 0.98757,
+      "off1800": -27.88317,
+      "rel1800": -11.5395,
+      "off4300": -33.5575,
+      "rel4300": -5.88767,
+      "off8000": -29.49417,
+      "rel8000": -4.00817,
+      "lv16000": -43.10767,
+      "hiss_py": {
+        "vowel": {
+          "total_frames": 7276,
+          "mean_floor_delta_db": [
+            -2.576,
+            -3.087,
+            -0.283,
+            0.205
+          ],
+          "mean_band_delta_db": [
+            -2.628,
+            -3.097,
+            -0.794,
+            0.159
+          ]
+        },
+        "sibilant": {
+          "total_frames": 1256,
+          "mean_floor_delta_db": [
+            -4.804,
+            0.005,
+            2.306,
+            2.884
+          ],
+          "mean_band_delta_db": [
+            -5.161,
+            -0.104,
+            2.258,
+            2.87
+          ]
+        },
+        "breath": {
+          "total_frames": 445,
+          "mean_floor_delta_db": [
+            -1.687,
+            1.62,
+            0.044,
+            -0.061
+          ],
+          "mean_band_delta_db": [
+            -1.832,
+            1.492,
+            -0.079,
+            -0.022
+          ]
+        },
+        "pause": {
+          "total_frames": 739,
+          "mean_floor_delta_db": [
+            4.487,
+            2.885,
+            -2.435,
+            -5.471
+          ],
+          "mean_band_delta_db": [
+            4.177,
+            2.087,
+            -3.282,
+            -5.82
+          ]
+        }
+      },
+      "mean_rtf": 0.042,
+      "mel_bias_db": {
+        "n_voiced_active_frames": 12760,
+        "0_1k": 0.2878,
+        "1_4k": -0.3667,
+        "4_6k": -3.701,
+        "6_8k": -3.3709,
+        "8_12k": -0.6417,
+        "12_16k": 1.5811
+      }
+    },
+    "16": {
+      "ecapa_tgt": 0.54154,
+      "ecapa_src": 0.23024,
+      "ecapa_margin": 0.3113,
+      "cents": 6.647,
+      "over100_pct": 2.4528,
+      "voicing_err_pct": 2.68243,
+      "bw_hz": 16024.3,
+      "silence": -46.3332,
+      "silence6k": -67.6722,
+      "voice6k": -22.69733,
+      "sibil": -11.797,
+      "hiss90": 3.836,
+      "harmonicity": 0.98744,
+      "off1800": -27.82133,
+      "rel1800": -11.5525,
+      "off4300": -33.5895,
+      "rel4300": -5.93,
+      "off8000": -29.626,
+      "rel8000": -4.01017,
+      "lv16000": -43.2165,
+      "hiss_py": {
+        "vowel": {
+          "total_frames": 7276,
+          "mean_floor_delta_db": [
+            -2.575,
+            -3.175,
+            -0.392,
+            0.128
+          ],
+          "mean_band_delta_db": [
+            -2.605,
+            -3.176,
+            -0.905,
+            0.08
+          ]
+        },
+        "sibilant": {
+          "total_frames": 1256,
+          "mean_floor_delta_db": [
+            -4.806,
+            -0.041,
+            2.24,
+            2.85
+          ],
+          "mean_band_delta_db": [
+            -5.166,
+            -0.149,
+            2.193,
+            2.834
+          ]
+        },
+        "breath": {
+          "total_frames": 445,
+          "mean_floor_delta_db": [
+            -1.651,
+            1.626,
+            0.01,
+            -0.109
+          ],
+          "mean_band_delta_db": [
+            -1.792,
+            1.496,
+            -0.116,
+            -0.064
+          ]
+        },
+        "pause": {
+          "total_frames": 739,
+          "mean_floor_delta_db": [
+            4.465,
+            2.837,
+            -2.538,
+            -5.543
+          ],
+          "mean_band_delta_db": [
+            4.119,
+            2.033,
+            -3.377,
+            -5.889
+          ]
+        }
+      },
+      "mean_rtf": 0.0491,
+      "mel_bias_db": {
+        "n_voiced_active_frames": 12760,
+        "0_1k": 0.3438,
+        "1_4k": -0.2477,
+        "4_6k": -3.6163,
+        "6_8k": -3.3421,
+        "8_12k": -0.6798,
+        "12_16k": 1.5083
+      }
+    }
+  },
+  "scen13_low_data_finetune": {
+    "orig_train60_ecapa_tgt": 0.2506,
+    "full_17m_2500_ret75": {
+      "main": {
+        "ecapa_tgt": 0.54208,
+        "ecapa_src": 0.23055,
+        "ecapa_margin": 0.31154,
+        "cents": 6.63403,
+        "over100_pct": 2.49403,
+        "voicing_err_pct": 2.67685,
+        "bw_hz": 16024.3,
+        "silence": -46.2846,
+        "silence6k": -67.6496,
+        "voice6k": -22.6075,
+        "sibil": -11.74817,
+        "hiss90": 3.90567,
+        "harmonicity": 0.98757,
+        "off1800": -27.88317,
+        "rel1800": -11.5395,
+        "off4300": -33.5575,
+        "rel4300": -5.88767,
+        "off8000": -29.49417,
+        "rel8000": -4.00817,
+        "lv16000": -43.10767,
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 7276,
+            "mean_floor_delta_db": [
+              -2.576,
+              -3.087,
+              -0.283,
+              0.205
+            ],
+            "mean_band_delta_db": [
+              -2.628,
+              -3.097,
+              -0.794,
+              0.159
+            ]
+          },
+          "sibilant": {
+            "total_frames": 1256,
+            "mean_floor_delta_db": [
+              -4.804,
+              0.005,
+              2.306,
+              2.884
+            ],
+            "mean_band_delta_db": [
+              -5.161,
+              -0.104,
+              2.258,
+              2.87
+            ]
+          },
+          "breath": {
+            "total_frames": 445,
+            "mean_floor_delta_db": [
+              -1.687,
+              1.62,
+              0.044,
+              -0.061
+            ],
+            "mean_band_delta_db": [
+              -1.832,
+              1.492,
+              -0.079,
+              -0.022
+            ]
+          },
+          "pause": {
+            "total_frames": 739,
+            "mean_floor_delta_db": [
+              4.487,
+              2.885,
+              -2.435,
+              -5.471
+            ],
+            "mean_band_delta_db": [
+              4.177,
+              2.087,
+              -3.282,
+              -5.82
+            ]
+          }
+        },
+        "mean_rtf": 0.042,
+        "mel_bias_db": {
+          "n_voiced_active_frames": 12760,
+          "0_1k": 0.2878,
+          "1_4k": -0.3667,
+          "4_6k": -3.701,
+          "6_8k": -3.3709,
+          "8_12k": -0.6417,
+          "12_16k": 1.5811
+        }
+      },
+      "lovern_heldout_recon": {
+        "orig_vs_tgt_centroid_mean": 0.8774,
+        "rec_vs_tgt_centroid_mean": 0.8478,
+        "rec_vs_orig_ecapa_mean": 0.8827,
+        "rec_vs_tgt_per_seg": [
+          0.8465,
+          0.8765,
+          0.8386,
+          0.8412,
+          0.856,
+          0.828
+        ],
+        "rec_vs_orig_per_seg": [
+          0.8582,
+          0.8941,
+          0.8908,
+          0.871,
+          0.8861,
+          0.8958
+        ],
+        "mel_bias_db": {
+          "n_voiced_active_frames": 2750,
+          "0_1k": -1.231,
+          "1_4k": -0.9306,
+          "4_6k": 0.1513,
+          "6_8k": 0.404,
+          "8_12k": -0.5764,
+          "12_16k": -0.8801
+        },
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 2791,
+            "mean_floor_delta_db": [
+              1.216,
+              0.529,
+              -0.238,
+              0.059
+            ],
+            "mean_band_delta_db": [
+              2.015,
+              0.6,
+              -0.34,
+              0.17
+            ]
+          },
+          "sibilant": {
+            "total_frames": 272,
+            "mean_floor_delta_db": [
+              -0.872,
+              -0.488,
+              0.47,
+              3.306
+            ],
+            "mean_band_delta_db": [
+              -0.863,
+              -0.509,
+              0.424,
+              3.125
+            ]
+          },
+          "breath": {
+            "total_frames": 86,
+            "mean_floor_delta_db": [
+              0.197,
+              -0.115,
+              -1.211,
+              2.295
+            ],
+            "mean_band_delta_db": [
+              0.179,
+              -0.125,
+              -1.307,
+              2.293
+            ]
+          },
+          "pause": {
+            "total_frames": 5,
+            "mean_floor_delta_db": [
+              7.958,
+              8.548,
+              7.446,
+              8.175
+            ],
+            "mean_band_delta_db": [
+              7.958,
+              8.548,
+              7.446,
+              8.175
+            ]
+          }
+        }
+      },
+      "train60_ecapa_tgt": 0.25433,
+      "train_minus_heldout_tgt": -0.5935
+    },
+    "ft2m": {
+      "main": {
+        "ecapa_tgt": 0.53188,
+        "ecapa_src": 0.21532,
+        "ecapa_margin": 0.31657,
+        "cents": 6.76927,
+        "over100_pct": 2.33077,
+        "voicing_err_pct": 3.02122,
+        "bw_hz": 15825.1,
+        "silence": -48.2,
+        "silence6k": -80.2706,
+        "voice6k": -23.11183,
+        "sibil": -13.89133,
+        "hiss90": 3.5865,
+        "harmonicity": 0.984,
+        "off1800": -26.21417,
+        "rel1800": -10.21583,
+        "off4300": -34.2315,
+        "rel4300": -5.05933,
+        "off8000": -29.011,
+        "rel8000": -3.7885,
+        "lv16000": -43.83867,
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 7276,
+            "mean_floor_delta_db": [
+              -3.817,
+              -3.031,
+              -0.378,
+              0.311
+            ],
+            "mean_band_delta_db": [
+              -4.215,
+              -3.21,
+              -0.927,
+              0.221
+            ]
+          },
+          "sibilant": {
+            "total_frames": 1256,
+            "mean_floor_delta_db": [
+              -6.535,
+              -2.599,
+              -0.348,
+              1.883
+            ],
+            "mean_band_delta_db": [
+              -6.9,
+              -2.703,
+              -0.415,
+              1.87
+            ]
+          },
+          "breath": {
+            "total_frames": 445,
+            "mean_floor_delta_db": [
+              -1.515,
+              1.102,
+              -0.925,
+              -0.929
+            ],
+            "mean_band_delta_db": [
+              -1.602,
+              0.99,
+              -1.072,
+              -0.837
+            ]
+          },
+          "pause": {
+            "total_frames": 739,
+            "mean_floor_delta_db": [
+              2.658,
+              0.34,
+              -5.087,
+              -7.909
+            ],
+            "mean_band_delta_db": [
+              2.15,
+              -0.442,
+              -5.937,
+              -8.326
+            ]
+          }
+        },
+        "mean_rtf": 0.0396,
+        "mel_bias_db": {
+          "n_voiced_active_frames": 12760,
+          "0_1k": 1.3471,
+          "1_4k": 0.8343,
+          "4_6k": -4.0938,
+          "6_8k": -4.8738,
+          "8_12k": -0.4064,
+          "12_16k": 1.8004
+        }
+      },
+      "lovern_heldout_recon": {
+        "orig_vs_tgt_centroid_mean": 0.8774,
+        "rec_vs_tgt_centroid_mean": 0.8093,
+        "rec_vs_orig_ecapa_mean": 0.8156,
+        "rec_vs_tgt_per_seg": [
+          0.8284,
+          0.855,
+          0.753,
+          0.82,
+          0.7847,
+          0.8144
+        ],
+        "rec_vs_orig_per_seg": [
+          0.8278,
+          0.8566,
+          0.7905,
+          0.8526,
+          0.7788,
+          0.7872
+        ],
+        "mel_bias_db": {
+          "n_voiced_active_frames": 2750,
+          "0_1k": -0.7422,
+          "1_4k": 0.7421,
+          "4_6k": 2.6975,
+          "6_8k": 2.4096,
+          "8_12k": 2.7834,
+          "12_16k": 2.4282
+        },
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 2791,
+            "mean_floor_delta_db": [
+              2.7,
+              3.588,
+              2.785,
+              3.21
+            ],
+            "mean_band_delta_db": [
+              3.216,
+              3.511,
+              2.701,
+              3.346
+            ]
+          },
+          "sibilant": {
+            "total_frames": 272,
+            "mean_floor_delta_db": [
+              -0.187,
+              0.373,
+              1.795,
+              3.866
+            ],
+            "mean_band_delta_db": [
+              -0.2,
+              0.343,
+              1.765,
+              3.657
+            ]
+          },
+          "breath": {
+            "total_frames": 86,
+            "mean_floor_delta_db": [
+              1.144,
+              0.357,
+              0.39,
+              3.475
+            ],
+            "mean_band_delta_db": [
+              1.153,
+              0.345,
+              0.338,
+              3.428
+            ]
+          },
+          "pause": {
+            "total_frames": 5,
+            "mean_floor_delta_db": [
+              2.324,
+              1.639,
+              1.192,
+              1.192
+            ],
+            "mean_band_delta_db": [
+              2.327,
+              1.64,
+              1.192,
+              1.192
+            ]
+          }
+        }
+      },
+      "train60_ecapa_tgt": 0.21965,
+      "train_minus_heldout_tgt": -0.5897
+    },
+    "ft2m_1250_dry": {
+      "main": {
+        "ecapa_tgt": 0.53267,
+        "ecapa_src": 0.21309,
+        "ecapa_margin": 0.31959,
+        "cents": 6.70173,
+        "over100_pct": 2.57925,
+        "voicing_err_pct": 2.86015,
+        "bw_hz": 15782.06667,
+        "silence": -47.844,
+        "silence6k": -80.3,
+        "voice6k": -23.04467,
+        "sibil": -13.8135,
+        "hiss90": 3.85,
+        "harmonicity": 0.9844,
+        "off1800": -26.3095,
+        "rel1800": -10.19133,
+        "off4300": -34.1715,
+        "rel4300": -5.0045,
+        "off8000": -28.97617,
+        "rel8000": -3.78367,
+        "lv16000": -44.02633,
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 7276,
+            "mean_floor_delta_db": [
+              -3.554,
+              -2.874,
+              -0.313,
+              0.288
+            ],
+            "mean_band_delta_db": [
+              -4.138,
+              -3.102,
+              -0.862,
+              0.201
+            ]
+          },
+          "sibilant": {
+            "total_frames": 1256,
+            "mean_floor_delta_db": [
+              -5.541,
+              -2.602,
+              -0.365,
+              1.84
+            ],
+            "mean_band_delta_db": [
+              -5.92,
+              -2.703,
+              -0.432,
+              1.83
+            ]
+          },
+          "breath": {
+            "total_frames": 445,
+            "mean_floor_delta_db": [
+              -0.872,
+              1.055,
+              -1.036,
+              -1.035
+            ],
+            "mean_band_delta_db": [
+              -0.971,
+              0.941,
+              -1.185,
+              -0.983
+            ]
+          },
+          "pause": {
+            "total_frames": 739,
+            "mean_floor_delta_db": [
+              3.031,
+              0.667,
+              -4.76,
+              -7.8
+            ],
+            "mean_band_delta_db": [
+              2.459,
+              -0.098,
+              -5.607,
+              -8.207
+            ]
+          }
+        },
+        "mean_rtf": 0.0396,
+        "mel_bias_db": {
+          "n_voiced_active_frames": 12760,
+          "0_1k": 1.2618,
+          "1_4k": 0.6487,
+          "4_6k": -3.9606,
+          "6_8k": -4.9043,
+          "8_12k": -0.4532,
+          "12_16k": 1.8111
+        }
+      },
+      "lovern_heldout_recon": {
+        "orig_vs_tgt_centroid_mean": 0.8774,
+        "rec_vs_tgt_centroid_mean": 0.7997,
+        "rec_vs_orig_ecapa_mean": 0.8152,
+        "rec_vs_tgt_per_seg": [
+          0.8163,
+          0.845,
+          0.7614,
+          0.8101,
+          0.7519,
+          0.8137
+        ],
+        "rec_vs_orig_per_seg": [
+          0.8196,
+          0.8492,
+          0.7979,
+          0.8636,
+          0.7622,
+          0.7988
+        ],
+        "mel_bias_db": {
+          "n_voiced_active_frames": 2750,
+          "0_1k": -0.8997,
+          "1_4k": 0.5392,
+          "4_6k": 2.7164,
+          "6_8k": 2.4465,
+          "8_12k": 2.7205,
+          "12_16k": 2.4545
+        },
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 2791,
+            "mean_floor_delta_db": [
+              2.862,
+              3.599,
+              2.929,
+              3.392
+            ],
+            "mean_band_delta_db": [
+              3.386,
+              3.546,
+              2.852,
+              3.504
+            ]
+          },
+          "sibilant": {
+            "total_frames": 272,
+            "mean_floor_delta_db": [
+              -0.002,
+              0.336,
+              1.621,
+              3.879
+            ],
+            "mean_band_delta_db": [
+              -0.027,
+              0.305,
+              1.592,
+              3.676
+            ]
+          },
+          "breath": {
+            "total_frames": 86,
+            "mean_floor_delta_db": [
+              1.19,
+              0.7,
+              0.834,
+              4.083
+            ],
+            "mean_band_delta_db": [
+              1.223,
+              0.71,
+              0.748,
+              4.062
+            ]
+          },
+          "pause": {
+            "total_frames": 5,
+            "mean_floor_delta_db": [
+              7.812,
+              8.045,
+              8.518,
+              7.707
+            ],
+            "mean_band_delta_db": [
+              7.812,
+              8.045,
+              8.518,
+              7.707
+            ]
+          }
+        }
+      },
+      "train60_ecapa_tgt": 0.2192,
+      "train_minus_heldout_tgt": -0.5805
+    },
+    "ft2m_2500_dry": {
+      "main": {
+        "ecapa_tgt": 0.53189,
+        "ecapa_src": 0.21366,
+        "ecapa_margin": 0.31823,
+        "cents": 6.72868,
+        "over100_pct": 2.57447,
+        "voicing_err_pct": 2.94345,
+        "bw_hz": 15782.03333,
+        "silence": -47.9776,
+        "silence6k": -80.3,
+        "voice6k": -23.06883,
+        "sibil": -13.912,
+        "hiss90": 3.8885,
+        "harmonicity": 0.98427,
+        "off1800": -26.322,
+        "rel1800": -10.14033,
+        "off4300": -34.16467,
+        "rel4300": -4.99367,
+        "off8000": -28.99367,
+        "rel8000": -3.79717,
+        "lv16000": -43.95817,
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 7276,
+            "mean_floor_delta_db": [
+              -3.58,
+              -2.837,
+              -0.298,
+              0.38
+            ],
+            "mean_band_delta_db": [
+              -4.196,
+              -3.066,
+              -0.844,
+              0.279
+            ]
+          },
+          "sibilant": {
+            "total_frames": 1256,
+            "mean_floor_delta_db": [
+              -5.777,
+              -2.716,
+              -0.471,
+              1.866
+            ],
+            "mean_band_delta_db": [
+              -6.152,
+              -2.816,
+              -0.537,
+              1.846
+            ]
+          },
+          "breath": {
+            "total_frames": 445,
+            "mean_floor_delta_db": [
+              -0.9,
+              1.12,
+              -1.018,
+              -0.957
+            ],
+            "mean_band_delta_db": [
+              -1.022,
+              1.003,
+              -1.147,
+              -0.884
+            ]
+          },
+          "pause": {
+            "total_frames": 739,
+            "mean_floor_delta_db": [
+              2.889,
+              0.436,
+              -4.851,
+              -7.793
+            ],
+            "mean_band_delta_db": [
+              2.284,
+              -0.317,
+              -5.7,
+              -8.22
+            ]
+          }
+        },
+        "mean_rtf": 0.0397,
+        "mel_bias_db": {
+          "n_voiced_active_frames": 12760,
+          "0_1k": 1.3484,
+          "1_4k": 0.7411,
+          "4_6k": -3.9336,
+          "6_8k": -4.8065,
+          "8_12k": -0.4038,
+          "12_16k": 1.8455
+        }
+      },
+      "lovern_heldout_recon": {
+        "orig_vs_tgt_centroid_mean": 0.8774,
+        "rec_vs_tgt_centroid_mean": 0.8006,
+        "rec_vs_orig_ecapa_mean": 0.8124,
+        "rec_vs_tgt_per_seg": [
+          0.8191,
+          0.8483,
+          0.7597,
+          0.8112,
+          0.7529,
+          0.8123
+        ],
+        "rec_vs_orig_per_seg": [
+          0.8216,
+          0.8504,
+          0.7908,
+          0.8591,
+          0.7596,
+          0.7927
+        ],
+        "mel_bias_db": {
+          "n_voiced_active_frames": 2750,
+          "0_1k": -0.8211,
+          "1_4k": 0.6074,
+          "4_6k": 2.7082,
+          "6_8k": 2.5436,
+          "8_12k": 2.7809,
+          "12_16k": 2.4948
+        },
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 2791,
+            "mean_floor_delta_db": [
+              2.722,
+              3.582,
+              2.905,
+              3.289
+            ],
+            "mean_band_delta_db": [
+              3.265,
+              3.528,
+              2.837,
+              3.4
+            ]
+          },
+          "sibilant": {
+            "total_frames": 272,
+            "mean_floor_delta_db": [
+              -0.155,
+              0.248,
+              1.58,
+              3.827
+            ],
+            "mean_band_delta_db": [
+              -0.181,
+              0.218,
+              1.545,
+              3.62
+            ]
+          },
+          "breath": {
+            "total_frames": 86,
+            "mean_floor_delta_db": [
+              1.172,
+              0.755,
+              0.865,
+              3.988
+            ],
+            "mean_band_delta_db": [
+              1.207,
+              0.732,
+              0.784,
+              3.947
+            ]
+          },
+          "pause": {
+            "total_frames": 5,
+            "mean_floor_delta_db": [
+              7.615,
+              7.182,
+              7.249,
+              6.526
+            ],
+            "mean_band_delta_db": [
+              7.615,
+              7.182,
+              7.249,
+              6.526
+            ]
+          }
+        }
+      },
+      "train60_ecapa_tgt": 0.22097,
+      "train_minus_heldout_tgt": -0.5796
+    },
+    "ft5m": {
+      "main": {
+        "ecapa_tgt": 0.55796,
+        "ecapa_src": 0.25026,
+        "ecapa_margin": 0.3077,
+        "cents": 6.70825,
+        "over100_pct": 2.11933,
+        "voicing_err_pct": 3.04343,
+        "bw_hz": 15543.38333,
+        "silence": -47.558,
+        "silence6k": -81.8976,
+        "voice6k": -23.08867,
+        "sibil": -12.512,
+        "hiss90": 3.401,
+        "harmonicity": 0.98461,
+        "off1800": -26.47117,
+        "rel1800": -10.12433,
+        "off4300": -33.94767,
+        "rel4300": -5.37133,
+        "off8000": -29.1105,
+        "rel8000": -3.7965,
+        "lv16000": -43.60267,
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 7276,
+            "mean_floor_delta_db": [
+              -3.587,
+              -3.594,
+              -0.79,
+              -0.457
+            ],
+            "mean_band_delta_db": [
+              -3.867,
+              -3.656,
+              -1.329,
+              -0.525
+            ]
+          },
+          "sibilant": {
+            "total_frames": 1256,
+            "mean_floor_delta_db": [
+              -5.22,
+              -0.87,
+              1.577,
+              2.067
+            ],
+            "mean_band_delta_db": [
+              -5.58,
+              -0.978,
+              1.521,
+              2.047
+            ]
+          },
+          "breath": {
+            "total_frames": 445,
+            "mean_floor_delta_db": [
+              -2.04,
+              0.851,
+              0.188,
+              0.02
+            ],
+            "mean_band_delta_db": [
+              -2.151,
+              0.732,
+              0.045,
+              0.04
+            ]
+          },
+          "pause": {
+            "total_frames": 739,
+            "mean_floor_delta_db": [
+              0.002,
+              -2.571,
+              -8.203,
+              -11.939
+            ],
+            "mean_band_delta_db": [
+              -0.326,
+              -3.33,
+              -9.053,
+              -12.377
+            ]
+          }
+        },
+        "mean_rtf": 0.0396,
+        "mel_bias_db": {
+          "n_voiced_active_frames": 12760,
+          "0_1k": 0.4128,
+          "1_4k": -0.0662,
+          "4_6k": -4.0303,
+          "6_8k": -6.1494,
+          "8_12k": -0.9099,
+          "12_16k": 1.2893
+        }
+      },
+      "lovern_heldout_recon": {
+        "orig_vs_tgt_centroid_mean": 0.8774,
+        "rec_vs_tgt_centroid_mean": 0.8568,
+        "rec_vs_orig_ecapa_mean": 0.8616,
+        "rec_vs_tgt_per_seg": [
+          0.8626,
+          0.8684,
+          0.8451,
+          0.8438,
+          0.8645,
+          0.8562
+        ],
+        "rec_vs_orig_per_seg": [
+          0.8559,
+          0.8849,
+          0.8579,
+          0.8575,
+          0.8676,
+          0.846
+        ],
+        "mel_bias_db": {
+          "n_voiced_active_frames": 2750,
+          "0_1k": -1.3014,
+          "1_4k": -0.7014,
+          "4_6k": 0.2198,
+          "6_8k": 1.7242,
+          "8_12k": 0.7428,
+          "12_16k": -0.0063
+        },
+        "hiss_py": {
+          "vowel": {
+            "total_frames": 2791,
+            "mean_floor_delta_db": [
+              1.982,
+              2.844,
+              1.298,
+              1.804
+            ],
+            "mean_band_delta_db": [
+              2.504,
+              2.869,
+              1.197,
+              1.905
+            ]
+          },
+          "sibilant": {
+            "total_frames": 272,
+            "mean_floor_delta_db": [
+              -0.524,
+              0.049,
+              0.628,
+              3.93
+            ],
+            "mean_band_delta_db": [
+              -0.54,
+              0.023,
+              0.594,
+              3.787
+            ]
+          },
+          "breath": {
+            "total_frames": 86,
+            "mean_floor_delta_db": [
+              0.549,
+              0.292,
+              -0.548,
+              3.681
+            ],
+            "mean_band_delta_db": [
+              0.617,
+              0.272,
+              -0.628,
+              3.68
+            ]
+          },
+          "pause": {
+            "total_frames": 5,
+            "mean_floor_delta_db": [
+              22.809,
+              22.77,
+              23.648,
+              23.763
+            ],
+            "mean_band_delta_db": [
+              22.809,
+              22.77,
+              23.648,
+              23.763
+            ]
+          }
+        }
+      },
+      "train60_ecapa_tgt": 0.23871,
+      "train_minus_heldout_tgt": -0.6181
+    }
+  },
+  "scen14_female_target": {
+    "female_target": "gt_RU-Alto-1",
+    "heldout_self_sim": 0.8015,
+    "m2f": {
+      "alive": {
+        "+0st": {
+          "ecapa_tgt": 0.58271,
+          "ecapa_src": 0.15346,
+          "ecapa_margin": 0.42925,
+          "cents": 7.3217,
+          "over100_pct": 3.0645,
+          "voicing_err_pct": 8.5305,
+          "bw_hz": 13749.0,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -27.388,
+          "sibil": -5.611,
+          "hiss90": 4.004,
+          "harmonicity": 0.98932,
+          "lv16000": -50.838,
+          "off1800": -25.86,
+          "rel1800": -4.428,
+          "off4300": -30.818,
+          "rel4300": -3.441,
+          "off8000": -31.954,
+          "rel8000": -3.042,
+          "out_voiced_pct": 83.37,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.0439,
+          "out_peak": 0.3871,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                -1.967,
+                -2.194,
+                -3.378,
+                -0.848
+              ],
+              "band_delta_db": [
+                -4.491,
+                -3.115,
+                -4.352,
+                -0.976
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                0.833,
+                1.303,
+                3.223,
+                1.481
+              ],
+              "band_delta_db": [
+                0.741,
+                1.206,
+                3.267,
+                1.489
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "+6st": {
+          "ecapa_tgt": 0.63923,
+          "ecapa_src": 0.21625,
+          "ecapa_margin": 0.42298,
+          "cents": 7.3796,
+          "over100_pct": 2.5832,
+          "voicing_err_pct": 6.1313,
+          "bw_hz": 13662.8,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -28.016,
+          "sibil": -5.695,
+          "hiss90": 4.815,
+          "harmonicity": 0.9941,
+          "lv16000": -51.861,
+          "off1800": -28.909,
+          "rel1800": -6.553,
+          "off4300": -32.165,
+          "rel4300": -4.234,
+          "off8000": -32.387,
+          "rel8000": -3.105,
+          "out_voiced_pct": 85.97,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.0587,
+          "out_peak": 0.3799,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                -1.624,
+                -2.887,
+                -5.099,
+                -2.588
+              ],
+              "band_delta_db": [
+                -2.859,
+                -3.681,
+                -6.079,
+                -2.726
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                1.539,
+                1.162,
+                0.57,
+                -0.99
+              ],
+              "band_delta_db": [
+                1.458,
+                1.055,
+                0.624,
+                -0.991
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "+12st": {
+          "ecapa_tgt": 0.56261,
+          "ecapa_src": 0.20583,
+          "ecapa_margin": 0.35678,
+          "cents": 7.3063,
+          "over100_pct": 3.3951,
+          "voicing_err_pct": 4.865,
+          "bw_hz": 13555.2,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -30.312,
+          "sibil": -6.708,
+          "hiss90": 3.097,
+          "harmonicity": 0.99717,
+          "lv16000": -54.811,
+          "off1800": -30.514,
+          "rel1800": -9.515,
+          "off4300": -36.996,
+          "rel4300": -5.204,
+          "off8000": -35.231,
+          "rel8000": -3.2,
+          "out_voiced_pct": 87.17,
+          "src_voiced_pct": 90.44,
+          "out_rms": 0.0733,
+          "out_peak": 0.5073,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1371,
+              "floor_delta_db": [
+                -3.878,
+                -4.481,
+                -5.95,
+                -4.212
+              ],
+              "band_delta_db": [
+                -3.924,
+                -5.156,
+                -6.926,
+                -4.32
+              ]
+            },
+            "sibilant": {
+              "frames": 155,
+              "floor_delta_db": [
+                0.678,
+                0.587,
+                0.034,
+                -1.706
+              ],
+              "band_delta_db": [
+                0.678,
+                0.513,
+                0.031,
+                -1.682
+              ]
+            },
+            "breath": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        }
+      },
+      "glock": {
+        "+0st": {
+          "ecapa_tgt": 0.4135,
+          "ecapa_src": 0.17321,
+          "ecapa_margin": 0.24029,
+          "cents": 10.0822,
+          "over100_pct": 1.5164,
+          "voicing_err_pct": 2.4992,
+          "bw_hz": 9797.6,
+          "silence": -39.734,
+          "silence6k": -66.687,
+          "voice6k": -31.501,
+          "sibil": -13.794,
+          "hiss90": -2.067,
+          "harmonicity": 0.98615,
+          "lv16000": -53.169,
+          "off1800": -28.867,
+          "rel1800": -5.28,
+          "off4300": -32.631,
+          "rel4300": -3.532,
+          "off8000": -36.881,
+          "rel8000": -3.051,
+          "out_voiced_pct": 84.14,
+          "src_voiced_pct": 85.37,
+          "out_rms": 0.0319,
+          "out_peak": 0.2039,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1691,
+              "floor_delta_db": [
+                -4.392,
+                -10.575,
+                -16.188,
+                -6.022
+              ],
+              "band_delta_db": [
+                -3.647,
+                -10.545,
+                -16.261,
+                -5.942
+              ]
+            },
+            "sibilant": {
+              "frames": 143,
+              "floor_delta_db": [
+                0.91,
+                0.134,
+                4.584,
+                7.833
+              ],
+              "band_delta_db": [
+                0.797,
+                -0.016,
+                4.556,
+                7.667
+              ]
+            },
+            "breath": {
+              "frames": 17,
+              "floor_delta_db": [
+                -2.863,
+                -0.854,
+                -1.876,
+                -1.398
+              ],
+              "band_delta_db": [
+                -2.944,
+                -0.861,
+                -1.949,
+                -1.554
+              ]
+            },
+            "pause": {
+              "frames": 171,
+              "floor_delta_db": [
+                13.614,
+                14.562,
+                7.049,
+                13.685
+              ],
+              "band_delta_db": [
+                13.537,
+                14.202,
+                7.027,
+                13.107
+              ]
+            }
+          }
+        },
+        "+6st": {
+          "ecapa_tgt": 0.57958,
+          "ecapa_src": 0.16869,
+          "ecapa_margin": 0.41089,
+          "cents": 9.4509,
+          "over100_pct": 2.2362,
+          "voicing_err_pct": 3.1323,
+          "bw_hz": 9205.4,
+          "silence": -41.001,
+          "silence6k": -69.418,
+          "voice6k": -33.286,
+          "sibil": -14.579,
+          "hiss90": -1.667,
+          "harmonicity": 0.99677,
+          "lv16000": -55.011,
+          "off1800": -33.242,
+          "rel1800": -6.828,
+          "off4300": -36.612,
+          "rel4300": -3.97,
+          "off8000": -38.782,
+          "rel8000": -3.185,
+          "out_voiced_pct": 87.64,
+          "src_voiced_pct": 85.37,
+          "out_rms": 0.0428,
+          "out_peak": 0.2242,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1691,
+              "floor_delta_db": [
+                -7.617,
+                -11.927,
+                -18.72,
+                -8.877
+              ],
+              "band_delta_db": [
+                -6.47,
+                -11.719,
+                -18.691,
+                -8.781
+              ]
+            },
+            "sibilant": {
+              "frames": 143,
+              "floor_delta_db": [
+                -1.453,
+                -0.193,
+                0.016,
+                2.758
+              ],
+              "band_delta_db": [
+                -1.444,
+                -0.293,
+                0.056,
+                2.68
+              ]
+            },
+            "breath": {
+              "frames": 17,
+              "floor_delta_db": [
+                -4.539,
+                -1.727,
+                -6.61,
+                -6.739
+              ],
+              "band_delta_db": [
+                -4.621,
+                -1.59,
+                -6.555,
+                -6.634
+              ]
+            },
+            "pause": {
+              "frames": 171,
+              "floor_delta_db": [
+                10.938,
+                11.818,
+                4.56,
+                11.047
+              ],
+              "band_delta_db": [
+                10.867,
+                11.456,
+                4.538,
+                10.465
+              ]
+            }
+          }
+        },
+        "+12st": {
+          "ecapa_tgt": 0.61354,
+          "ecapa_src": 0.16476,
+          "ecapa_margin": 0.44878,
+          "cents": 8.8386,
+          "over100_pct": 3.1696,
+          "voicing_err_pct": 4.0653,
+          "bw_hz": 10271.3,
+          "silence": -43.343,
+          "silence6k": -71.43,
+          "voice6k": -31.883,
+          "sibil": -13.991,
+          "hiss90": -1.304,
+          "harmonicity": 0.99712,
+          "lv16000": -54.292,
+          "off1800": -31.93,
+          "rel1800": -11.109,
+          "off4300": -35.007,
+          "rel4300": -6.071,
+          "off8000": -37.476,
+          "rel8000": -3.406,
+          "out_voiced_pct": 86.9,
+          "src_voiced_pct": 85.37,
+          "out_rms": 0.0497,
+          "out_peak": 0.2841,
+          "hiss_py": {
+            "vowel": {
+              "frames": 1691,
+              "floor_delta_db": [
+                -4.512,
+                -9.675,
+                -17.195,
+                -7.702
+              ],
+              "band_delta_db": [
+                -1.405,
+                -9.1,
+                -17.232,
+                -7.556
+              ]
+            },
+            "sibilant": {
+              "frames": 143,
+              "floor_delta_db": [
+                -0.054,
+                0.059,
+                1.209,
+                4.256
+              ],
+              "band_delta_db": [
+                -0.135,
+                -0.089,
+                1.198,
+                4.064
+              ]
+            },
+            "breath": {
+              "frames": 17,
+              "floor_delta_db": [
+                -5.108,
+                -1.373,
+                -4.88,
+                -4.927
+              ],
+              "band_delta_db": [
+                -5.189,
+                -1.365,
+                -4.838,
+                -4.952
+              ]
+            },
+            "pause": {
+              "frames": 171,
+              "floor_delta_db": [
+                9.237,
+                10.142,
+                3.332,
+                10.199
+              ],
+              "band_delta_db": [
+                9.175,
+                9.779,
+                3.311,
+                9.613
+              ]
+            }
+          }
+        }
+      },
+      "lov0": {
+        "+0st": {
+          "ecapa_tgt": 0.39529,
+          "ecapa_src": 0.29571,
+          "ecapa_margin": 0.09958,
+          "cents": 6.5372,
+          "over100_pct": 2.0833,
+          "voicing_err_pct": 4.6589,
+          "bw_hz": 13522.9,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -31.129,
+          "sibil": -14.01,
+          "hiss90": 2.48,
+          "harmonicity": 0.97262,
+          "lv16000": -52.708,
+          "off1800": -27.686,
+          "rel1800": -4.634,
+          "off4300": -31.117,
+          "rel4300": -3.423,
+          "off8000": -35.959,
+          "rel8000": -3.046,
+          "out_voiced_pct": 92.35,
+          "src_voiced_pct": 88.02,
+          "out_rms": 0.0273,
+          "out_peak": 0.1457,
+          "hiss_py": {
+            "vowel": {
+              "frames": 468,
+              "floor_delta_db": [
+                3.933,
+                -1.813,
+                -10.196,
+                -5.052
+              ],
+              "band_delta_db": [
+                3.613,
+                -2.053,
+                -10.293,
+                -4.953
+              ]
+            },
+            "sibilant": {
+              "frames": 58,
+              "floor_delta_db": [
+                2.125,
+                -0.313,
+                0.825,
+                0.932
+              ],
+              "band_delta_db": [
+                2.202,
+                -0.297,
+                0.838,
+                0.889
+              ]
+            },
+            "breath": {
+              "frames": 14,
+              "floor_delta_db": [
+                1.634,
+                -0.122,
+                1.258,
+                -0.093
+              ],
+              "band_delta_db": [
+                1.626,
+                -0.119,
+                1.549,
+                -0.161
+              ]
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "+6st": {
+          "ecapa_tgt": 0.53087,
+          "ecapa_src": 0.21638,
+          "ecapa_margin": 0.31449,
+          "cents": 4.6354,
+          "over100_pct": 0.9506,
+          "voicing_err_pct": 3.6606,
+          "bw_hz": 5857.0,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -31.796,
+          "sibil": -15.454,
+          "hiss90": 0.545,
+          "harmonicity": 0.99366,
+          "lv16000": -54.957,
+          "off1800": -28.904,
+          "rel1800": -5.809,
+          "off4300": -32.676,
+          "rel4300": -4.236,
+          "off8000": -37.142,
+          "rel8000": -3.056,
+          "out_voiced_pct": 90.68,
+          "src_voiced_pct": 88.02,
+          "out_rms": 0.0301,
+          "out_peak": 0.1487,
+          "hiss_py": {
+            "vowel": {
+              "frames": 468,
+              "floor_delta_db": [
+                2.762,
+                -3.484,
+                -13.866,
+                -7.37
+              ],
+              "band_delta_db": [
+                3.195,
+                -3.584,
+                -13.888,
+                -7.256
+              ]
+            },
+            "sibilant": {
+              "frames": 58,
+              "floor_delta_db": [
+                2.181,
+                -2.137,
+                -1.026,
+                -0.608
+              ],
+              "band_delta_db": [
+                2.262,
+                -2.086,
+                -1.022,
+                -0.832
+              ]
+            },
+            "breath": {
+              "frames": 14,
+              "floor_delta_db": [
+                1.667,
+                -0.946,
+                -1.335,
+                -2.946
+              ],
+              "band_delta_db": [
+                1.659,
+                -0.944,
+                -1.232,
+                -2.788
+              ]
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        },
+        "+12st": {
+          "ecapa_tgt": 0.75087,
+          "ecapa_src": 0.13538,
+          "ecapa_margin": 0.61549,
+          "cents": 4.7641,
+          "over100_pct": 1.5152,
+          "voicing_err_pct": 4.1597,
+          "bw_hz": 11466.4,
+          "silence": null,
+          "silence6k": null,
+          "voice6k": -31.178,
+          "sibil": -14.544,
+          "hiss90": 0.991,
+          "harmonicity": 0.99804,
+          "lv16000": -53.88,
+          "off1800": -32.575,
+          "rel1800": -9.052,
+          "off4300": -35.154,
+          "rel4300": -4.942,
+          "off8000": -36.075,
+          "rel8000": -3.225,
+          "out_voiced_pct": 91.85,
+          "src_voiced_pct": 88.02,
+          "out_rms": 0.0355,
+          "out_peak": 0.1548,
+          "hiss_py": {
+            "vowel": {
+              "frames": 468,
+              "floor_delta_db": [
+                0.032,
+                -2.775,
+                -12.189,
+                -6.512
+              ],
+              "band_delta_db": [
+                1.612,
+                -2.721,
+                -12.191,
+                -6.311
+              ]
+            },
+            "sibilant": {
+              "frames": 58,
+              "floor_delta_db": [
+                0.858,
+                -0.592,
+                -2.387,
+                -2.598
+              ],
+              "band_delta_db": [
+                0.951,
+                -0.528,
+                -2.4,
+                -2.837
+              ]
+            },
+            "breath": {
+              "frames": 14,
+              "floor_delta_db": [
+                0.092,
+                -1.008,
+                -2.103,
+                -4.026
+              ],
+              "band_delta_db": [
+                0.148,
+                -1.008,
+                -2.081,
+                -4.044
+              ]
+            },
+            "pause": {
+              "frames": 0,
+              "floor_delta_db": null,
+              "band_delta_db": null
+            }
+          }
+        }
+      }
+    },
+    "f2f": {
+      "vocalset_female_-4st": {
+        "ecapa_tgt": 0.3082,
+        "ecapa_src": 0.50476,
+        "ecapa_margin": -0.19656,
+        "cents": 8.6982,
+        "over100_pct": 0.6231,
+        "voicing_err_pct": 0.2268,
+        "bw_hz": 4629.6,
+        "silence": -46.616,
+        "silence6k": -71.644,
+        "voice6k": -36.413,
+        "sibil": -99.0,
+        "hiss90": 10.958,
+        "harmonicity": 0.99815,
+        "lv16000": -58.877,
+        "off1800": -36.032,
+        "rel1800": -10.339,
+        "off4300": -42.071,
+        "rel4300": -6.412,
+        "off8000": -41.827,
+        "rel8000": -3.573,
+        "out_voiced_pct": 72.9,
+        "src_voiced_pct": 72.9,
+        "out_rms": 0.0741,
+        "out_peak": 0.628,
+        "hiss_py": {
+          "vowel": {
+            "frames": 620,
+            "floor_delta_db": [
+              5.272,
+              9.449,
+              2.705,
+              2.961
+            ],
+            "band_delta_db": [
+              2.888,
+              8.008,
+              1.593,
+              2.785
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 225,
+            "floor_delta_db": [
+              3.408,
+              5.484,
+              0.147,
+              -13.548
+            ],
+            "band_delta_db": [
+              2.733,
+              5.44,
+              0.062,
+              -13.563
+            ]
+          }
+        }
+      },
+      "vocalset_female_+0st": {
+        "ecapa_tgt": 0.28014,
+        "ecapa_src": 0.58363,
+        "ecapa_margin": -0.30349,
+        "cents": 8.1448,
+        "over100_pct": 0.312,
+        "voicing_err_pct": 0.3401,
+        "bw_hz": 4500.4,
+        "silence": -48.069,
+        "silence6k": -73.167,
+        "voice6k": -39.221,
+        "sibil": -99.0,
+        "hiss90": 8.795,
+        "harmonicity": 0.99873,
+        "lv16000": -62.508,
+        "off1800": -38.914,
+        "rel1800": -14.526,
+        "off4300": -46.907,
+        "rel4300": -8.647,
+        "off8000": -45.522,
+        "rel8000": -3.705,
+        "out_voiced_pct": 72.79,
+        "src_voiced_pct": 72.9,
+        "out_rms": 0.088,
+        "out_peak": 0.6898,
+        "hiss_py": {
+          "vowel": {
+            "frames": 620,
+            "floor_delta_db": [
+              3.215,
+              5.488,
+              -0.142,
+              -1.123
+            ],
+            "band_delta_db": [
+              0.376,
+              3.568,
+              -0.882,
+              -0.868
+            ]
+          },
+          "sibilant": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "breath": {
+            "frames": 0,
+            "floor_delta_db": null,
+            "band_delta_db": null
+          },
+          "pause": {
+            "frames": 225,
+            "floor_delta_db": [
+              2.723,
+              4.64,
+              -0.656,
+              -14.974
+            ],
+            "band_delta_db": [
+              2.208,
+              4.58,
+              -0.668,
+              -14.931
+            ]
+          }
+        }
+      },
+      "self_recon_mean": {
+        "ecapa_tgt": 0.7408,
+        "ecapa_src": 0.7246,
+        "cents": 7.4779,
+        "harmonicity": 0.9977,
+        "bw_hz": 10998.05
+      }
+    }
+  }
+}

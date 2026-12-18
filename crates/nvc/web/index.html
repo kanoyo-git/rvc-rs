@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0f0f10" />
+    <meta name="color-scheme" content="dark" />
+    <title>NVC Studio</title>
+    <link rel="icon" type="image/svg+xml" href="/studio/logo.svg" />
+    <link rel="stylesheet" href="/app.css" />
+  </head>
+  <body>
+    <div id="studio-root"></div>
+    <noscript>
+      <p class="notice is-error">WebAssembly and JavaScript are required to run NVC Studio.</p>
+    </noscript>
+    <script type="module">
+      import init from "/studio/pkg/nvc_studio.js";
+      init({ module_or_path: "/studio/pkg/nvc_studio_bg.wasm" }).catch((err) => {
+        const root = document.getElementById("studio-root");
+        if (root) {
+          const p = document.createElement("p");
+          p.className = "notice is-error";
+          p.textContent = "Failed to load NVC Studio WebAssembly: " + (err?.message || err);
+          root.replaceChildren(p);
+        }
+      });
+    </script>
+  </body>
+</html>

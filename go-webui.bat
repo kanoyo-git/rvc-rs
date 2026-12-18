@@ -6,14 +6,14 @@ set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 cd /d "%SCRIPT_DIR%"
 set "PATH=%SCRIPT_DIR%;%SCRIPT_DIR%\runtime;%PATH%"
 if defined LIBTORCH set "PATH=%LIBTORCH%\lib;%PATH%"
-set "RVC_EXE=%SCRIPT_DIR%\rvc.exe"
-if not exist "%RVC_EXE%" set "RVC_EXE=%SCRIPT_DIR%\target\release\rvc.exe"
-if not exist "%RVC_EXE%" (
-    echo 请先按 README.md 中的说明构建 rvc.exe。
+set "NVC_EXE=%SCRIPT_DIR%\nvc.exe"
+if not exist "%NVC_EXE%" set "NVC_EXE=%SCRIPT_DIR%\target\release\nvc.exe"
+if not exist "%NVC_EXE%" (
+    echo Build nvc.exe first according to README.md.
     pause
     exit /b 1
 )
-"%RVC_EXE%" serve --port 7897 --open %*
-set "RVC_STATUS=%ERRORLEVEL%"
+"%NVC_EXE%" serve --port 7897 --open %*
+set "NVC_STATUS=%ERRORLEVEL%"
 pause
-exit /b %RVC_STATUS%
+exit /b %NVC_STATUS%

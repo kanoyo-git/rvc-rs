@@ -1,4 +1,10 @@
 [workspace]
-members = ["crates/rvc", "crates/rvc-plugin"]
-default-members = ["crates/rvc"]
+members = ["crates/nvc", "crates/nvc-studio"]
 resolver = "3"
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"

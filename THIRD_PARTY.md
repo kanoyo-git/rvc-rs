@@ -1,23 +1,19 @@
 # Сторонние компоненты
 
-## Retrieval-based-Voice-Conversion-WebUI
-
-RVC-RS — самостоятельная реализация функций исходного проекта на Rust. Исходная версия служит эталоном для проверки поведения и сравнительных замеров. В Rust-версию перенесены конфигурации моделей и словари интерфейса.
-
-Авторы, указанные в исходной лицензии, — liujing04, 源文雨 и Ftps. [Исходный проект](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) · [Эталонный коммит `81eed5e`](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/commit/81eed5e8f68b6bed1789f682fe78cdd324495afc) · [Лицензия MIT](LICENSE) · [Уведомления о связанных проектах](licenses/related-projects.txt)
-
 ## NVC Studio
 
-Из NVC перенесены оформление Studio, переводы RU/EN, значок и каталог предобученных весов. Интерфейс подключён к нативному API RVC-RS. Реализации NMVPE, подбора регистра, многомасштабной mel-потери и NVC-TS опираются на исходный код NVC. Rust RVC читает пулы и метаданные голосовых моделей NVC и использует тот же набор альтернативных эмбеддеров. [NVC](https://github.com/kanoyo-git/NVC) · [Лицензия MIT](LICENSE)
+Интерфейс Studio собран на [Leptos](https://leptos.dev) (MIT) в WebAssembly; переводы RU/EN и архитектура NVC v2 основаны на проекте NVC, подключённом к нативному движку на Rust. [NVC](https://github.com/kanoyo-git/NVC) · [Лицензия MIT](LICENSE)
+
+Шрифты интерфейса: IBM Plex Sans и IBM Plex Mono ([SIL Open Font License 1.1](https://github.com/IBM/plex/blob/master/LICENSE.txt)).
 
 ## PyMSS и PyMSS Core
 
-Оригинальные компоненты KitsuneX07 использовались для проверки разделения дорожек. В Rust-версию перенесены каталог моделей и профили UVR. [Лицензия PyMSS](licenses/pymss.txt) · [Лицензия PyMSS Core](licenses/pymss-core.txt)
+Каталог моделей разделения вокала и профили BS-RoFormer / Mel-Band-RoFormer / HTDemucs основаны на компонентах KitsuneX07. [Лицензия PyMSS](licenses/pymss.txt) · [Лицензия PyMSS Core](licenses/pymss-core.txt)
 
-## RVC Realtime VST
+## Энкодеры, вокодер и методы F0
 
-При переносе плагина сохранена совместимость форматов пресетов и настроек исходного RVC Realtime VST от RVC-BOSS. [Лицензия RVC Realtime VST](licenses/rvc-realtime-vst.txt)
+При инференсе и дообучении NVC v2 используются модели ContentVec ([contentvec](https://github.com/auspicious3000/contentvec), MIT), RMVPE, FCPE (`torchfcpe`) и DiffSinger Community NSF-HiFiGAN 44.1 кГц ([OpenVPI Vocoders](https://openvpi.github.io/vocoders/), CC BY-NC-SA 4.0) / PC-NSF-HiFiGAN. Недостающие веса загружаются при первом использовании с проверкой контрольных сумм.
 
 ## Загрузка по ссылке
 
-Для HTTP-загрузок и разбора страниц Studio использует reqwest, percent-encoding и scraper. Файлы MEGA расшифровывает mega-rs. [Лицензии компонентов](licenses/shared-links.txt)
+Для HTTP-загрузок и разбора публичных ссылок Studio использует `reqwest`, `percent-encoding` и `scraper`. Файлы MEGA расшифровываются с помощью `mega-rs`. [Лицензии компонентов](licenses/shared-links.txt)

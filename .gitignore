@@ -16,6 +16,9 @@
 /assets/pretrained_v2/
 /assets/pymss_weights/*.ckpt
 /assets/pymss_weights/*.pth
+/assets/pretrained_nvc2/
+/assets/vocoders/
+/nvc2/**/__pycache__/
 /logs/
 /TEMP/
 /opt/

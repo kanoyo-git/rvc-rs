@@ -1,16 +1,150 @@
 """Compare the original and native PyMSS CLI on one track and catalog model."""
 
 import argparse
+import csv
+import hashlib
 import json
 import math
 import os
 from pathlib import Path
+import select
 import shutil
+import signal
+import statistics
 from statistics import median
 import subprocess
 import tempfile
+import threading
+import time
 
-from compare import THREAD_ENV, command_usage, gpu_query, sha256
+THREAD_ENV = (
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "RAYON_NUM_THREADS",
+)
+
+
+def sha256(path):
+    with path.open("rb") as data:
+        return hashlib.file_digest(data, "sha256").hexdigest()
+
+
+def gpu_query(executable, device, fields, *, processes=False):
+    key = "--query-compute-apps" if processes else "--query-gpu"
+    selection = [] if device is None else ["--id", str(device)]
+    result = subprocess.run(
+        [executable, *selection, f"{key}={fields}", "--format=csv,noheader,nounits"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=2.0,
+    )
+    return [[field.strip() for field in row] for row in csv.reader(result.stdout.splitlines()) if row]
+
+
+class GpuSampler:
+    def __init__(self, executable, device, interval, pid):
+        self.executable = executable
+        self.device = device
+        self.interval = interval
+        self.pid = str(pid)
+        self.stop = threading.Event()
+        self.util = []
+        self.memory = []
+        self.error = None
+        self.worker = threading.Thread(target=self.sample, daemon=True)
+
+    def sample(self):
+        try:
+            while not self.stop.is_set():
+                applications = gpu_query(self.executable, self.device, "pid,used_gpu_memory", processes=True)
+                self.memory.extend(int(row[1]) for row in applications if len(row) == 2 and row[0] == self.pid and row[1].isdigit())
+                rows = gpu_query(self.executable, self.device, "utilization.gpu")
+                if rows and rows[0][0].isdigit():
+                    self.util.append(int(rows[0][0]))
+                self.stop.wait(self.interval)
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
+            self.error = str(error)
+
+    def finish(self):
+        self.stop.set()
+        self.worker.join()
+        return {
+            "gpu_peak_vram_mib": max(self.memory, default=None),
+            "gpu_device_mean_percent": statistics.mean(self.util) if self.util else None,
+            "gpu_vram_samples": len(self.memory),
+            "gpu_util_samples": len(self.util),
+            "gpu_sampling_error": self.error,
+        }
+
+
+def wait_usage(pid, deadline):
+    """Wait for a child without losing its individual Linux getrusage values."""
+    pidfd = None
+    if hasattr(os, "pidfd_open"):
+        try:
+            pidfd = os.pidfd_open(pid)
+        except OSError:
+            pass
+    if pidfd is not None:
+        try:
+            if not select.select([pidfd], [], [], max(0.0, deadline - time.perf_counter()))[0]:
+                raise TimeoutError
+            return os.wait4(pid, 0)
+        finally:
+            os.close(pidfd)
+    while True:
+        waited = os.wait4(pid, os.WNOHANG)
+        if waited[0]:
+            return waited
+        delay = deadline - time.perf_counter()
+        if delay <= 0:
+            raise TimeoutError
+        time.sleep(min(0.005, delay))
+
+
+def command_usage(command, cwd, environment, cpus, logfile, timeout, gpu):
+    with logfile.open("wb") as log:
+        start = time.perf_counter()
+        child = subprocess.Popen(
+            command,
+            cwd=cwd,
+            env=environment,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            preexec_fn=lambda: os.sched_setaffinity(0, cpus),
+        )
+        sampler = GpuSampler(*gpu, child.pid) if gpu else None
+        try:
+            if sampler:
+                sampler.worker.start()
+            _, status, usage = wait_usage(child.pid, start + timeout)
+            elapsed = time.perf_counter() - start
+        except BaseException:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            _, status, _ = os.wait4(child.pid, 0)
+            child.returncode = os.waitstatus_to_exitcode(status)
+            raise
+        finally:
+            gpu_stats = sampler.finish() if sampler and sampler.worker.ident is not None else {}
+        child.returncode = os.waitstatus_to_exitcode(status)
+    return {
+        "elapsed_s": elapsed,
+        "cpu_user_s": usage.ru_utime,
+        "cpu_system_s": usage.ru_stime,
+        "cpu_total_s": usage.ru_utime + usage.ru_stime,
+        "cpu_percent_one_core": 100 * (usage.ru_utime + usage.ru_stime) / elapsed,
+        "peak_rss_mib": usage.ru_maxrss / 1024,
+        "returncode": child.returncode,
+        **gpu_stats,
+    }
 
 
 def stem_layout(directory):

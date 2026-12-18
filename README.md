@@ -1,88 +1,76 @@
-# NVC Studio (rvc-rs)
+# NVC Studio
 
-Реализация [RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) на Rust: конвертация голоса, каверы, разделение вокала и обучение моделей. Работает с моделями RVC v1/v2 и индексами FAISS, без Python.
+Нативная реализация **NVC v2** (конвертация голоса, послойные каверы, дообучение без дискриминатора) и **PyMSS** (разделение аудио на дорожки) на Rust и LibTorch, без Python в рантайме.
 
 [Открыть в Colab](https://colab.research.google.com/github/kanoyo-git/rvc-rs/blob/main/NVC-Studio.ru.ipynb) · [English notebook](https://colab.research.google.com/github/kanoyo-git/rvc-rs/blob/main/NVC-Studio.ipynb) · [Релизы](https://github.com/kanoyo-git/rvc-rs/releases)
 
 ## Возможности
 
-- **NVC Studio** — веб-интерфейс (`rvc serve`): конвертация файлов и папок, каверы, разделение, обучение, работа с моделями, реалтайм.
-- **Каверы** (`rvc cover`): песня делится на минус, основной голос, бэки и реверб, каждый сухой слой конвертируется отдельно, затем микс собирается заново.
-- Во вкладке **Кавер** Studio запоминает результат каждой песни. Если заменить один файл в подборке, при прежнем голосе и настройках обработается только этот файл. Для нового дубля отключите «Использовать кеш каверов». Кеш хранится в `TEMP/cover-cache` внутри рабочей папки Studio.
-- Во время отправки аудио нажмите **Отменить загрузку**. Это работает для одного файла, пакета, кавера, разделения, профиля регистра и датасета. При отмене замены датасета останется выбран предыдущий.
-- **Разделение вокала**: BS-RoFormer и Mel-Band-RoFormer (вокал, karaoke, снятие реверба), а также каталог PyMSS.
-- **Обучение**: предобработка, извлечение признаков (HuBERT Base, ContentVec, SPIN, mHuBERT-147), обучение с продолжением с последнего чекпойнта, построение индекса, TensorBoard, FP16/BF16, несколько GPU.
-- В **Библиотеке** можно вставить общедоступную ссылку Google Диска, MEGA, Яндекс Диска, MediaFire, Hugging Face или прямой URL файла. Голос можно импортировать из .pth или ZIP, претрейн из одного ZIP с парой весов или по отдельным ссылкам на генератор и дискриминатор.
-- В разделе **Обучение** можно перетащить ZIP, один аудиофайл или несколько записей. Для разных дикторов загрузите ZIP с отдельной папкой на каждого.
-- **Улучшения качества**: ВЧ-полосы для шипящих (`--hf-bands`), многослойные входы (`layer-aug`), обработка вдохов (`--aperiodic`), голосовой гейт, ограничение уровня.
-- При конвертации старых RVC-моделей Studio по умолчанию использует шипящие самого генератора. Модели NVC с нулевой F0 на глухих кадрах или с входом ВЧ-полос получают огибающую исходных согласных и вдохов. Поле «Вдохи и шипящие» и параметр `--aperiodic` позволяют задать силу вручную. Модели с профилем периодичности в метаданных (`periodicity`) ограничивают избыточную регулярность на грубой фонации; для воспроизводимой конвертации в `rvc infer` доступен флаг `--seed`.
-- **Реалтайм** через аудиоустройства и плагин **VST2/VST3** ([crates/rvc-plugin](crates/rvc-plugin/README.md)).
-- **Веса по требованию**: недостающие файлы скачиваются при первом запуске задачи, с прогрессом и проверкой SHA-256.
-
-После каждой завершённой эпохи Studio выводит её длительность и примерное время до конца обучения. Оценка использует среднее время эпох текущего запуска, в том числе при продолжении с чекпойнта. При повторном открытии адреса работающей Studio восстанавливаются настройки и журналы задач.
-
-## Google Colab
-
-Блокноты [NVC-Studio.ru.ipynb](NVC-Studio.ru.ipynb) и [NVC-Studio.ipynb](NVC-Studio.ipynb) скачивают готовую сборку (~12 МБ) из релиза и запускают Studio на PyTorch, который уже есть в Colab. Ссылка открывается через Gradio, cloudflared или localtunnel, вход по логину `rvc` и паролю. Если туннель недоступен, раздел «Без интерфейса» в конце блокнота выполняет те же операции в ячейках.
+- **NVC Studio (`nvc serve`)**: веб-интерфейс на Rust/WebAssembly (Leptos CSR) поверх Axum с вкладками конвертации, каверов, разделения дорожек, дообучения NVC v2, библиотеки и справки.
+- **Конвертация голоса (`nvc infer`)**: перенос вокала и речи моделями NVC v2 (flow-matching CFM + NSF-HiFiGAN 44.1 кГц) со встроенным индексом тембра (`--index-rate`), выбором солвера ODE (`midpoint`, `euler`, `heun`) и шагов (по умолчанию 12, `--nvc2-steps`), pretrain CFG (`--nvc2-cfg`) и автоподстройкой регистра (`--auto-register`).
+- **Каверы (`nvc cover`)**: послойное разделение песни через PyMSS на минус, основной голос, бэки и реверб, независимая конвертация сухих дорожек через NVC v2 и обратное сведение. Включает кеширование промежуточных дорожек в `TEMP/cover-cache` (отключается флагом `--use-cache false`).
+- **Разделение аудио (`nvc separate`, `nvc pymss`)**: пресеты BS-RoFormer и Mel-Band-RoFormer (вокал/инструментал, основной голос/бэки, снятие реверба) и прямой доступ к каталогу PyMSS.
+- **Дообучение NVC v2 (`nvc train` / `nvc finetune-nvc2`)**: дообучение одного диктора от базового претрейна **NVC V2** (`nvc_v2.pt`, по умолчанию) или **NVC V2.5** (`nvc_v2_5.pt`) без дискриминатора, укладывается в 8 ГБ VRAM. Поддерживает автоподбор шагов (`--auto-steps`), регуляризацию L2-SP (`--l2sp-weight`), аугментации высоты/деградации и дистилляцию null-CFG (`--null-cfg-prob`), а также встраивает индекс диктора прямо в итоговый чекпойнт.
+- **Импорт по ссылке и загрузка весов по требованию**: загрузка голосов и претрейнов NVC v2 из `.pt`/`.pth`/`.zip` и публичных ссылок (Google Диск, MEGA, Яндекс Диск, MediaFire, Hugging Face). Базовые претрейны NVC v2 (`https://huggingface.co/kanoyo/NVC-Pretrained`), вокодер 44.1 кГц, ContentVec, RMVPE, FCPE и веса PyMSS скачиваются автоматически с проверкой SHA-256 при первом запуске задачи.
 
 ## Сборка
 
-Нужны Rust, компилятор C++, CMake, BLAS, FFmpeg и `curl`, а также [LibTorch 2.7.0](https://pytorch.org/get-started/locally/) (CPU или CUDA). На Linux ещё понадобятся `pkg-config` и заголовки ALSA, X11 и OpenGL.
+Нужны Rust, компилятор C++, CMake, FFmpeg и `curl`, а также [LibTorch](https://pytorch.org/get-started/locally/) (CPU или CUDA). На Windows добавьте `%LIBTORCH%\lib` и FFmpeg в `PATH`; `go-webui.bat` запускает Studio.
 
 ```bash
 export LIBTORCH=/path/to/libtorch
 export LD_LIBRARY_PATH="$LIBTORCH/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-cargo build --release --locked -p rvc
+./scripts/build-studio.sh
+cargo build --release --locked -p nvc
 ```
 
-На Windows добавьте `%LIBTORCH%\lib` и FFmpeg в `PATH`; `go-webui.bat` запускает Studio. Для построения индексов на Windows и macOS нужна библиотека FAISS 1.12.0 с C API (путь в `FAISS_LIB_DIR`), на Linux FAISS собирается сам.
+Для пересборки фронтенда WebAssembly (`./scripts/build-studio.sh`) требуются таргет `wasm32-unknown-unknown` и `wasm-bindgen-cli`. Для ускорения PyMSS через ONNX Runtime / DirectML доступна опциональная фича `--features onnx`.
 
 ## Запуск
 
 ```bash
-rvc serve --open                                   # NVC Studio в браузере
-rvc infer --model assets/weights/voice.pth --input song.wav --output out/
-rvc cover --model assets/weights/voice.pth --input song.flac --output covers/
-rvc separate --input song.flac --output stems/ --preset vocals-bs-roformer-368
+nvc serve --open
+nvc infer --model assets/weights/voice.pt --input song.wav --output out/
+nvc cover --model assets/weights/voice.pt --input song.flac --output covers/
+nvc separate --input song.flac --output stems/ --preset vocals-bs-roformer-368
+nvc pymss list
+nvc model-info assets/weights/voice.pt
 ```
 
-Для обучения голоса с опубликованным NVC-Pretrained используйте ContentVec при извлечении признаков и обучении.
+Дообучение NVC v2 (`nvc_v2.pt` и `nvc_v2_5.pt` при отсутствии скачиваются автоматически с Hugging Face):
 
 ```bash
-rvc preprocess --input dataset/ --experiment logs/my-voice --sample-rate 40000
-rvc extract --experiment logs/my-voice --embedder hubert_base --f0-method rmvpe
-rvc train --experiment logs/my-voice --embedder hubert_base --sample-rate 40000 \
-  --epochs 60 --batch-size 8 --save-every 60 --save-weights --unvoiced-f0 zero \
-  --pretrained-g assets/pretrained_v2/NVC-Pretrained-Rage-ContentVec/f0G40k.pth \
-  --pretrained-d assets/pretrained_v2/NVC-Pretrained-Rage-ContentVec/f0D40k.pth
-rvc train-index --experiment logs/my-voice
+nvc train \
+  --pretrain assets/pretrained_nvc2/nvc_v2.pt \
+  --input datasets/artist/ \
+  --name artist_nvc2 \
+  --auto-steps
 ```
 
-Выберите `--f0-method rmcpe` в `rvc extract`, `rvc infer` или `rvc realtime`, чтобы объединить прогнозы RMVPE и FCPE с проверкой периода по звуку. Для экстракции и конверсии укажите один и тот же метод. CLI и Studio загружают обе модели при первом использовании. [Устройство и измерения RMCPE](bench/RMCPE.md)
+Извлечение высоты тона (`--f0-method`) поддерживает `rmvpe` (по умолчанию), `fcpe` и гибридный режим `rmcpe` ([устройство и измерения RMCPE](bench/RMCPE.md), [проверка FCPE](bench/FCPE.md)).
 
-`rvc <команда> --help` показывает все параметры. Для доступа с другого устройства: `rvc serve --listen 0.0.0.0`, через внешнюю ссылку: `rvc serve --colab` (Gradio) или `rvc serve --public-url <https-адрес туннеля>`.
+Справку по всем параметрам выводит `nvc <команда> --help`. Для доступа по сети: `nvc serve --listen 0.0.0.0`, через публичный туннель: `nvc serve --public-url <https-адрес>` или `nvc serve --colab`.
 
-## Модели и веса
+## Каталоги весов
 
-Голосовые модели кладите в `assets/weights/`, индексы в `assets/indices/`. Остальное Studio и CLI скачивают сами при первой задаче, которой это нужно:
+Голосовые модели NVC v2 хранятся в `assets/weights/` (`.pt` / `.pth`), базовые претрейны NVC v2 для дообучения — в `assets/pretrained_nvc2/`. Остальные веса Studio и CLI скачивают сами при первом использовании:
 
-| Что | Источник |
+| Компонент | Назначение |
 | --- | --- |
-| RMVPE, предобученные RVC v1/v2 | [Politrees/RVC_resources](https://huggingface.co/Politrees/RVC_resources) |
-| HuBERT Base, `mute.zip`, модели разделения | [релиз resources](https://github.com/kanoyo-git/rvc-rs/releases/tag/resources) |
-| NVC-Pretrained | [kanoyo/NVC-Pretrained](https://huggingface.co/kanoyo/NVC-Pretrained) |
-| NMVPE | [kanoyo/nvc_resources](https://huggingface.co/kanoyo/nvc_resources) |
-| mHuBERT-147, ContentVec, SPIN | Hugging Face (utter-project, IAHispano/Applio) |
-| FCPE | пакет [torchfcpe 0.0.4](https://pypi.org/project/torchfcpe/0.0.4/) на PyPI |
+| `assets/weights/*.pt` | Голосовые модели NVC v2 (со встроенным индексом) |
+| `assets/pretrained_nvc2/nvc_v2.pt` | Базовый претрейн **NVC V2** (440 ч, по умолчанию) |
+| `assets/pretrained_nvc2/nvc_v2_5.pt` | Базовый претрейн **NVC V2.5** (440 ч, альтернативный) |
+| `assets/vocoders/nsf_hifigan_2024/` | Вокодер NSF-HiFiGAN 44.1 кГц (автозагрузка с Hugging Face) |
+| ContentVec (`assets/contentvec/`) | Извлечение содержания при инференсе и дообучении |
+| RMVPE, FCPE (`assets/rmvpe/`, `assets/fcpe/`) | Извлечение F0 (`rmvpe`, `fcpe`, `rmcpe`) |
+| `assets/pymss_weights/` | Модели разделения PyMSS (`separate`, `pymss`, `cover`) |
 
-**NVC-Pretrained** (GPL-3.0) использует ContentVec (`hubert_base`) и обучен на вокале, включая рейдж. В Studio и Colab выберите его для обучения на 40 кГц. Основной эмбеддер в Studio подписан **ContentVec (RVC)**. Кодировщик в разделе «Качество и эксперименты» участвует в обучении при положительном весе фонетической потери. По умолчанию он использует тот же эмбеддер. Генератор включает парные входы через метаданные весов. Новая пара скачивается в `assets/pretrained_v2/NVC-Pretrained-Rage-ContentVec/`. Каталог `assets/pretrained_v2/NVC-Pretrained/` хранит прежнюю версию для экспериментов с mHuBERT-147. Для локальных каталогов `NVC-Pretrained-Revision` и `NVC-Pretrained-Rage-mHuBERT` Studio подставляет проверенный рецепт обучения (60 эпох, batch 8, без ВЧ-полос, `unvoiced-f0 zero`).
+## Google Colab
 
-## Документация
+Блокноты [NVC-Studio.ru.ipynb](NVC-Studio.ru.ipynb) и [NVC-Studio.ipynb](NVC-Studio.ipynb) скачивают сборку `0.3.0` под PyTorch в среде Colab, при необходимости загружают претрейны `NVC V2` / `NVC V2.5` с [kanoyo/NVC-Pretrained](https://huggingface.co/kanoyo/NVC-Pretrained) и запускают Studio. Вход защищён логином `nvc` и паролем (`NVC_SHARE_PASSWORD`), а раздел «Без интерфейса» дублирует конвертацию, каверы, разделение и дообучение через CLI-ячейки.
 
-- [bench/RESULTS.md](bench/RESULTS.md) — сравнение с Python RVC по скорости и памяти
-- [bench/README.md](bench/README.md) — как повторить замеры
-- [crates/rvc-plugin/README.md](crates/rvc-plugin/README.md) — плагин VST
+## Бенчмарки и лицензия
 
-## Лицензия
+Инструкция по замерам разделения аудио и отчёты по FCPE/RMCPE: [bench/README.md](bench/README.md).
 
-[MIT](LICENSE). Исходные проекты и лицензии используемых компонентов перечислены в [THIRD_PARTY.md](THIRD_PARTY.md).
+Проект распространяется под лицензией [MIT](LICENSE). Сторонние компоненты и их лицензии перечислены в [THIRD_PARTY.md](THIRD_PARTY.md).
