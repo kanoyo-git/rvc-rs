@@ -14,21 +14,33 @@ pub fn TrainPanel() -> AnyView {
     let st = use_studio();
     let drop_title = RwSignal::new(Msg::DropNvc2Audio);
 
+    let selected_embedder = move || {
+        let sel = st.nvc2_pretrain.get();
+        let file = sel.rsplit(['/', '\\']).next().unwrap_or(&sel);
+        if file == "nvc_v3.pt" || file == "ckpt_100000.pt" {
+            ("mhubert147", "mHuBERT-147")
+        } else {
+            ("contentvec", "ContentVec")
+        }
+    };
+
     let embedder_installed = move || {
+        let (emb_id, _) = selected_embedder();
         st.options
             .get()
             .embedders
             .iter()
-            .any(|e| e.name == "contentvec" && e.installed)
+            .any(|e| e.name == emb_id && e.installed)
     };
 
     let embedder_status = move || {
+        let (_, emb_label) = selected_embedder();
         let state_msg = if embedder_installed() {
             Msg::Installed
         } else {
             Msg::DownloadsOnTrain
         };
-        format!("ContentVec · {}", st.t(state_msg))
+        format!("{emb_label} · {}", st.t(state_msg))
     };
 
     let run_train = Callback::new(move |()| {
@@ -65,6 +77,7 @@ pub fn TrainPanel() -> AnyView {
         }
 
         let err_hint = st.t(Msg::Settings);
+        let auto_steps = st.nvc2_auto_steps.get_untracked();
         let steps = match parse_required_number(
             &st.nvc2_steps.get_untracked(),
             st.t(Msg::Nvc2TrainSteps),
@@ -73,6 +86,7 @@ pub fn TrainPanel() -> AnyView {
             err_hint,
         ) {
             Ok(v) => v as usize,
+            Err(_) if auto_steps => 2500,
             Err(msg) => {
                 validation_fail(st, JobSlot::Train, msg);
                 return;
@@ -210,7 +224,7 @@ pub fn TrainPanel() -> AnyView {
             device: st.nvc2_device.get_untracked(),
             seed,
             no_v3_ft: st.nvc2_no_v3.get_untracked(),
-            auto_steps: st.nvc2_auto_steps.get_untracked(),
+            auto_steps,
             l2sp_weight,
             null_cfg_prob,
             pitch_perturb,
@@ -222,9 +236,10 @@ pub fn TrainPanel() -> AnyView {
     });
 
     let install_embedder = move |_: web_sys::MouseEvent| {
+        let (emb_id, _) = selected_embedder();
         let req = InstallEmbedderRequest {
             operation: "install_embedder",
-            embedder: "contentvec",
+            embedder: emb_id,
         };
         if let Ok(json) = serde_json::to_value(req) {
             st.start_job(JobSlot::Train, json, Vec::new());
@@ -368,7 +383,8 @@ pub fn TrainPanel() -> AnyView {
                                         min="10"
                                         max="50000"
                                         step="50"
-                                        required
+                                        required=move || !st.nvc2_auto_steps.get()
+                                        disabled=move || st.nvc2_auto_steps.get()
                                         prop:value=move || st.nvc2_steps.get()
                                         on:input=move |ev| {
                                             let next = event_target_value(&ev);

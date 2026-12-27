@@ -7,17 +7,21 @@ use tch::{Device, Kind, Tensor};
 use super::Nvc2Options;
 use super::bottleneck::InvBottleneck;
 use super::cfm::Nvc2Cfm;
-use super::config::{AudioConfig, ModelConfig, OdeMethod, OdeSchedule, SpectralMode};
+use super::config::{AudioConfig, CfgMode, ModelConfig, OdeMethod, OdeSchedule, SpectralMode};
 use super::content::{
     ArtistIndex, ContentExtractor, compute_active_mask, normalize_content, resample_content_to_mel,
 };
 use super::losses::{Nvc2SpectralLoss, energy_balanced_flow_loss};
 use super::mel::{Nvc2MelExtractor, build_harmonic_mel_comb, extract_log_rms_86hz};
 use super::perturb::{
-    gpu_acoustic_degrade, gpu_pitch_shift, gpu_timbre_perturb, gpu_timbre_perturb_with_degrade,
+    gpu_acoustic_degrade, gpu_acoustic_degrade_kinds, gpu_formant_preserving_pitch_shift,
+    gpu_pitch_shift, gpu_timbre_perturb, gpu_timbre_perturb_with_degrade,
 };
-use super::pipeline::compute_whisper_safe_rms_gain;
-use super::pitch::{align_f0_vuv_to_mel, encode_f0_features};
+use super::pipeline::{compute_whisper_safe_rms_gain, should_load_ref_pretrain};
+use super::pitch::{
+    F0InterpMode, align_f0_vuv_to_mel, align_f0_vuv_to_mel_with, apply_f0_dropout,
+    encode_f0_features,
+};
 use super::vocoder::{DecodeWindow, PcNsfHifiganGenerator, decode_context_trim, interp_f0_uv};
 use crate::catalog::{ModelInfo, Paths};
 use crate::checkpoint::Checkpoint;
@@ -91,8 +95,23 @@ fn mel_harmonic_comb_and_log_rms_shapes_and_silence() -> Result<()> {
 
 #[test]
 fn interp_f0_uv_preserves_silence_and_interpolates_gaps() {
-    assert_eq!(interp_f0_uv(&[0.0, 0.0, 0.0]), vec![0.0, 0.0, 0.0]);
-    let interp = interp_f0_uv(&[0.0, 100.0, 0.0, 400.0, 0.0]);
+    let sample = [0.0, 200.0, 0.0, 0.0, 400.0, 0.0, 0.0, 0.0, 250.0, 0.0];
+    assert_eq!(interp_f0_uv(&[0.0, 0.0, 0.0], None), vec![0.0, 0.0, 0.0]);
+    // Default (raw0) keeps all unvoiced zeros intact.
+    assert_eq!(interp_f0_uv(&sample, None), sample.to_vec());
+
+    // Bounded gap (<= 2 frames) interpolates only interior short gaps.
+    let short2 = interp_f0_uv(&sample, Some(2));
+    assert_eq!(short2[0], 0.0);
+    assert!((short2[2] - 200.0 * (1.0_f32 / 3.0).exp2()).abs() < 1e-3);
+    assert!((short2[3] - 200.0 * (2.0_f32 / 3.0).exp2()).abs() < 1e-3);
+    assert_eq!(short2[5], 0.0);
+    assert_eq!(short2[6], 0.0);
+    assert_eq!(short2[7], 0.0);
+    assert_eq!(short2[9], 0.0);
+
+    // Negative gap preserves legacy full interpolation across boundaries and long gaps.
+    let interp = interp_f0_uv(&[0.0, 100.0, 0.0, 400.0, 0.0], Some(-1));
     assert!((interp[0] - 100.0).abs() < 1e-4);
     assert!((interp[2] - 200.0).abs() < 1e-4);
     assert!((interp[4] - 400.0).abs() < 1e-4);
@@ -125,6 +144,19 @@ fn align_f0_and_resample_content_masks() -> Result<()> {
         0.0
     );
     assert_eq!(mel_mask.f_select(0, 0)?.f_sum(Kind::Int64)?.f_int64_value(&[])?, 50);
+
+    // Log-linear voiced interpolation vs nearest, and unvoiced boundary preservation
+    let f0_ramp = Tensor::f_from_slice(&[0.0_f32, 100.0, 200.0, 400.0, 0.0])?;
+    let vuv_ramp = Tensor::f_from_slice(&[0.0_f32, 0.9, 0.95, 0.9, 0.0])?;
+    let (f0_ll, _) = align_f0_vuv_to_mel_with(&f0_ramp, &vuv_ramp, 4, None, true, 0.0, F0InterpMode::Loglin)?;
+    let (f0_nr, _) = align_f0_vuv_to_mel_with(&f0_ramp, &vuv_ramp, 4, None, true, 0.5, F0InterpMode::Nearest)?;
+    let vals_ll = Vec::<f32>::try_from(f0_ll)?;
+    let vals_nr = Vec::<f32>::try_from(f0_nr)?;
+    // Frame 1 position = 1 * 512*100/44100 = 1.160997 -> between idx 1 (100 Hz) and idx 2 (200 Hz)
+    let exp_f1 = (100.0_f64.log2() + 0.16099773 * (200.0_f64.log2() - 100.0_f64.log2())).exp2() as f32;
+    assert!((vals_ll[1] - exp_f1).abs() < 0.05, "vals_ll={vals_ll:?}");
+    assert_eq!(vals_ll[0], 0.0);
+    assert!((vals_nr[1] - 200.0).abs() < 1e-4, "vals_nr={vals_nr:?}");
     Ok(())
 }
 
@@ -323,7 +355,15 @@ fn python_reference_parity_if_present() -> Result<()> {
     assert!(f0100_err < 0.05, "f0_100 err={f0100_err}");
 
     let t_mel = raw_mel.size()[2];
-    let (f0_86, vuv_86) = align_f0_vuv_to_mel(&f0_100.f_unsqueeze(0)?, &vuv_100.f_unsqueeze(0)?, t_mel, None, true)?;
+    let (f0_86, vuv_86) = align_f0_vuv_to_mel_with(
+        &f0_100.f_unsqueeze(0)?,
+        &vuv_100.f_unsqueeze(0)?,
+        t_mel,
+        None,
+        true,
+        0.5,
+        F0InterpMode::Nearest,
+    )?;
     let f0_feats = encode_f0_features(&f0_86, &vuv_86, mcfg.f0_harmonics)?;
     let harm_mel = build_harmonic_mel_comb(&f0_86, &vuv_86, &mel_ext)?;
     let f086_err = max_err(&f0_86, "f0_86")?;
@@ -409,7 +449,10 @@ fn python_reference_parity_if_present() -> Result<()> {
 
     let pc25 = PcNsfHifiganGenerator::load(&pc25_dir, dev)?;
     let log_mel = mel_ext.denormalize(refs.get("ode_out").unwrap())?;
-    let f0_v = interp_f0_uv(&Vec::<f32>::try_from(refs.get("f0_86").unwrap().f_view([-1])?.f_to_device(Device::Cpu)?)?);
+    let f0_v = interp_f0_uv(
+        &Vec::<f32>::try_from(refs.get("f0_86").unwrap().f_view([-1])?.f_to_device(Device::Cpu)?)?,
+        Some(-1),
+    );
     let f0_t = Tensor::f_from_slice(&f0_v)?.f_view([1, -1])?.f_to_device(dev)?;
     let wav_pc25 = pc25.forward(&log_mel, &f0_t)?.f_squeeze_dim(1)?;
     let wav_pc25_max = max_err(&wav_pc25, "wav_pc25")?;
@@ -473,13 +516,11 @@ fn config_accepts_v3_metadata_fields_and_rejects_unsupported_flags() -> Result<(
         }))
         .is_err()
     );
-    assert!(
-        ModelConfig::from_json(&json!({
-            "use_cond_film": true,
-            "num_speakers": 1
-        }))
-        .is_err()
-    );
+    let film_cfg = ModelConfig::from_json(&json!({
+        "use_cond_film": true,
+        "num_speakers": 1
+    }))?;
+    assert!(film_cfg.use_cond_film);
     Ok(())
 }
 
@@ -615,6 +656,326 @@ fn cfm_none_spk_uses_null_token() -> Result<()> {
 }
 
 #[test]
+fn cfm_cond_spk_film_modulates_condition_and_respects_mask() -> Result<()> {
+    tch::manual_seed(83);
+    let dev = Device::Cpu;
+    let cfg_base = ModelConfig {
+        content_dim: 16,
+        use_harm_comb: false,
+        f0_harmonics: 2,
+        f0_embed_dim: 4,
+        rms_embed_dim: 4,
+        model_dim: 16,
+        num_heads: 2,
+        convnext_layers: 1,
+        convnext_kernel: 3,
+        convnext_mult: 2,
+        dit_layers: 2,
+        ffn_hidden: 32,
+        adaln_bottleneck: 8,
+        n_mels: 8,
+        num_speakers: 3,
+        use_cond_film: false,
+        ..ModelConfig::default()
+    };
+    let mut cfg_film = cfg_base.clone();
+    cfg_film.use_cond_film = true;
+    let d = cfg_base.model_dim;
+    let ab = cfg_base.adaln_bottleneck;
+    let rk = |shape: &[i64]| -> Result<Tensor> {
+        Ok(Tensor::f_randn(shape, (Kind::Float, dev))? * 0.05)
+    };
+    let ones = |shape: &[i64]| -> Result<Tensor> { Ok(Tensor::f_ones(shape, (Kind::Float, dev))?) };
+    let zeros = |shape: &[i64]| -> Result<Tensor> { Ok(Tensor::f_zeros(shape, (Kind::Float, dev))?) };
+
+    let mut base_map = std::collections::HashMap::new();
+    base_map.insert("f0_proj.weight".to_owned(), rk(&[4, 3 + 2 * cfg_base.f0_harmonics])?);
+    base_map.insert("f0_proj.bias".to_owned(), zeros(&[4])?);
+    base_map.insert("rms_proj.weight".to_owned(), rk(&[4, 1])?);
+    base_map.insert("rms_proj.bias".to_owned(), zeros(&[4])?);
+    base_map.insert("cond_in.weight".to_owned(), rk(&[d, cfg_base.content_dim + 8])?);
+    base_map.insert("cond_in.bias".to_owned(), zeros(&[d])?);
+    for i in 0..cfg_base.convnext_layers {
+        let p = format!("cond_blocks.{i}");
+        base_map.insert(format!("{p}.gamma"), ones(&[d])?);
+        base_map.insert(format!("{p}.dwconv.weight"), rk(&[d, 1, cfg_base.convnext_kernel])?);
+        base_map.insert(format!("{p}.dwconv.bias"), zeros(&[d])?);
+        base_map.insert(format!("{p}.norm.weight"), ones(&[d])?);
+        base_map.insert(format!("{p}.norm.bias"), zeros(&[d])?);
+        base_map.insert(format!("{p}.pwconv1.weight"), rk(&[d * cfg_base.convnext_mult, d])?);
+        base_map.insert(format!("{p}.pwconv1.bias"), zeros(&[d * cfg_base.convnext_mult])?);
+        base_map.insert(format!("{p}.pwconv2.weight"), rk(&[d, d * cfg_base.convnext_mult])?);
+        base_map.insert(format!("{p}.pwconv2.bias"), zeros(&[d])?);
+    }
+    base_map.insert("t_embed.mlp.0.weight".to_owned(), rk(&[d, 256])?);
+    base_map.insert("t_embed.mlp.0.bias".to_owned(), zeros(&[d])?);
+    base_map.insert("t_embed.mlp.2.weight".to_owned(), rk(&[d, d])?);
+    base_map.insert("t_embed.mlp.2.bias".to_owned(), zeros(&[d])?);
+    let spk_emb = Tensor::f_randn([cfg_base.num_speakers + 1, d], (Kind::Float, dev))? * 0.2;
+    let spk_proj_0 = ones(&[d])?;
+    let spk_proj_1_w = rk(&[d, d])?;
+    let spk_proj_1_b = rk(&[d])?;
+    base_map.insert("spk_emb.weight".to_owned(), spk_emb.shallow_clone());
+    base_map.insert("spk_proj.0.weight".to_owned(), spk_proj_0.shallow_clone());
+    base_map.insert("spk_proj.1.weight".to_owned(), spk_proj_1_w.shallow_clone());
+    base_map.insert("spk_proj.1.bias".to_owned(), spk_proj_1_b.shallow_clone());
+    base_map.insert("in_proj.weight".to_owned(), rk(&[d, cfg_base.n_mels + d])?);
+    base_map.insert("in_proj.bias".to_owned(), zeros(&[d])?);
+    let head_dim = d / cfg_base.num_heads;
+    let half = cfg_base.dit_layers / 2;
+    for i in 0..cfg_base.dit_layers {
+        let p = format!("blocks.{i}");
+        if i >= half {
+            base_map.insert(format!("{p}.skip_proj.weight"), rk(&[d, 2 * d])?);
+            base_map.insert(format!("{p}.skip_proj.bias"), zeros(&[d])?);
+        }
+        base_map.insert(format!("{p}.qkv.weight"), rk(&[3 * d, d])?);
+        base_map.insert(format!("{p}.q_norm.weight"), ones(&[head_dim])?);
+        base_map.insert(format!("{p}.k_norm.weight"), ones(&[head_dim])?);
+        base_map.insert(format!("{p}.attn_out.weight"), rk(&[d, d])?);
+        base_map.insert(format!("{p}.mlp.w_gate_up.weight"), rk(&[2 * cfg_base.ffn_hidden, d])?);
+        base_map.insert(format!("{p}.mlp.w_down.weight"), rk(&[d, cfg_base.ffn_hidden])?);
+        base_map.insert(format!("{p}.adaln.1.weight"), rk(&[ab, d])?);
+        base_map.insert(format!("{p}.adaln.1.bias"), zeros(&[ab])?);
+        base_map.insert(format!("{p}.adaln.3.weight"), rk(&[6 * d, ab])?);
+        base_map.insert(format!("{p}.adaln.3.bias"), zeros(&[6 * d])?);
+    }
+    base_map.insert("final_adaln.1.weight".to_owned(), rk(&[ab, d])?);
+    base_map.insert("final_adaln.1.bias".to_owned(), zeros(&[ab])?);
+    base_map.insert("final_adaln.3.weight".to_owned(), rk(&[2 * d, ab])?);
+    base_map.insert("final_adaln.3.bias".to_owned(), zeros(&[2 * d])?);
+    base_map.insert("out_proj.weight".to_owned(), rk(&[cfg_base.n_mels, d])?);
+    base_map.insert("out_proj.bias".to_owned(), zeros(&[cfg_base.n_mels])?);
+
+    let clone_map = |src: &std::collections::HashMap<String, Tensor>| {
+        src.iter()
+            .map(|(k, v)| (k.clone(), v.shallow_clone()))
+            .collect::<std::collections::HashMap<_, _>>()
+    };
+
+    let cfm_base = Nvc2Cfm::from_weights(Weights::new(clone_map(&base_map)), cfg_base.clone(), dev)?;
+
+    let x_t = Tensor::f_randn([2, cfg_base.n_mels, 12], (Kind::Float, dev))?;
+    let t_vec = Tensor::f_from_slice(&[0.25_f32, 0.75])?;
+    let cond = Tensor::f_randn([2, 12, d], (Kind::Float, dev))?;
+    let spk_ids = Tensor::f_from_slice(&[0_i64, 2_i64])?;
+    let mut mask_vals = vec![false; 24];
+    for v in &mut mask_vals[..7] {
+        *v = true;
+    }
+    for v in &mut mask_vals[12..21] {
+        *v = true;
+    }
+    let mask = Tensor::f_from_slice(&mask_vals)?.f_view([2, 12])?;
+
+    // 1. Zero-initialized FiLM must match non-FiLM baseline identically (masked and unmasked).
+    let mut zero_film_map = clone_map(&base_map);
+    zero_film_map.insert("cond_spk_film.1.weight".to_owned(), zeros(&[2 * d, d])?);
+    zero_film_map.insert("cond_spk_film.1.bias".to_owned(), zeros(&[2 * d])?);
+    let cfm_zero_film = Nvc2Cfm::from_weights(Weights::new(zero_film_map), cfg_film.clone(), dev)?;
+
+    let base_nomask = cfm_base.forward_with_cond(&x_t, &t_vec, &cond, Some(&spk_ids), None, None)?;
+    let zf_nomask = cfm_zero_film.forward_with_cond(&x_t, &t_vec, &cond, Some(&spk_ids), None, None)?;
+    assert!(
+        base_nomask.f_allclose(&zf_nomask, 1e-6, 1e-6, false)?,
+        "zero-init FiLM unmasked diverged"
+    );
+
+    let base_mask = cfm_base.forward_with_cond(&x_t, &t_vec, &cond, Some(&spk_ids), None, Some(&mask))?;
+    let zf_mask = cfm_zero_film.forward_with_cond(&x_t, &t_vec, &cond, Some(&spk_ids), None, Some(&mask))?;
+    assert!(
+        base_mask.f_allclose(&zf_mask, 1e-6, 1e-6, false)?,
+        "zero-init FiLM masked diverged"
+    );
+
+    // 2. Non-zero FiLM must match manual cond * (1 + s_c) + b_c (and mask zeroing).
+    let film_w = Tensor::f_randn([2 * d, d], (Kind::Float, dev))? * 0.3;
+    let film_b = Tensor::f_randn([2 * d], (Kind::Float, dev))? * 0.2;
+    let mut film_map = clone_map(&base_map);
+    film_map.insert("cond_spk_film.1.weight".to_owned(), film_w.shallow_clone());
+    film_map.insert("cond_spk_film.1.bias".to_owned(), film_b.shallow_clone());
+    let cfm_film = Nvc2Cfm::from_weights(Weights::new(clone_map(&film_map)), cfg_film.clone(), dev)?;
+
+    let speaker = spk_emb.f_index_select(0, &spk_ids)?;
+    let spk_h = super::bottleneck::rms_norm(&speaker, &spk_proj_0, 1e-6)?
+        .f_linear(&spk_proj_1_w, Some(&spk_proj_1_b))?;
+    let [s_c, b_c]: [Tensor; 2] = spk_h
+        .f_silu()?
+        .f_linear(&film_w, Some(&film_b))?
+        .f_unsqueeze(1)?
+        .f_chunk(2, -1)?
+        .try_into()
+        .unwrap();
+    let cond_eff = &cond * (&s_c + 1.0) + &b_c;
+    let cond_eff_masked = &cond_eff * mask.f_unsqueeze(-1)?.f_to_kind(Kind::Float)?;
+
+    let film_nomask = cfm_film.forward_with_cond(&x_t, &t_vec, &cond, Some(&spk_ids), None, None)?;
+    let ref_nomask = cfm_base.forward_with_cond(&x_t, &t_vec, &cond_eff, Some(&spk_ids), None, None)?;
+    assert!(
+        film_nomask.f_allclose(&ref_nomask, 1e-5, 1e-5, false)?,
+        "non-zero FiLM unmasked diverged"
+    );
+    let delta_nomask = (&film_nomask - &base_nomask).f_abs()?.f_max()?.f_double_value(&[])?;
+    assert!(delta_nomask > 1e-3, "non-zero FiLM did not modulate output ({delta_nomask})");
+
+    let film_mask = cfm_film.forward_with_cond(&x_t, &t_vec, &cond, Some(&spk_ids), None, Some(&mask))?;
+    let ref_mask = cfm_base.forward_with_cond(&x_t, &t_vec, &cond_eff_masked, Some(&spk_ids), None, Some(&mask))?;
+    assert!(
+        film_mask.f_allclose(&ref_mask, 1e-5, 1e-5, false)?,
+        "non-zero FiLM masked diverged"
+    );
+
+    // 3. from_pretrain_for_finetune must preserve cond_spk_film leaves as trainable.
+    let ft_cfm = Nvc2Cfm::from_pretrain_for_finetune(Weights::new(film_map), &cfg_film, dev)?;
+    let ft_params: std::collections::HashMap<String, Tensor> = ft_cfm.parameters().into_iter().collect();
+    for key in ["cond_spk_film.1.weight", "cond_spk_film.1.bias"] {
+        let p = ft_params
+            .get(key)
+            .ok_or_else(|| anyhow::anyhow!("missing finetune param {key}"))?;
+        assert!(p.requires_grad(), "{key} must require grad in finetune");
+    }
+    Ok(())
+}
+
+#[test]
+fn from_pretrain_for_finetune_selects_spk_proj_medoid_and_keeps_null() -> Result<()> {
+    tch::manual_seed(17);
+    let dev = Device::Cpu;
+    let d = 32_i64;
+    let ab = 16_i64;
+    let cfg = ModelConfig {
+        content_in_dim: 32,
+        bottleneck_dim: 16,
+        content_dim: 32,
+        f0_embed_dim: 16,
+        rms_embed_dim: 8,
+        model_dim: d,
+        num_heads: 4,
+        convnext_layers: 1,
+        convnext_kernel: 3,
+        convnext_mult: 2,
+        dit_layers: 2,
+        ffn_hidden: 64,
+        adaln_bottleneck: ab,
+        n_mels: 16,
+        num_speakers: 32,
+        use_harm_comb: false,
+        use_cond_film: true,
+        ..ModelConfig::default()
+    };
+    let rk = |shape: &[i64]| -> Result<Tensor> { Ok(Tensor::f_randn(shape, (Kind::Float, dev))? * 0.1) };
+    let zeros = |shape: &[i64]| -> Result<Tensor> { Ok(Tensor::f_zeros(shape, (Kind::Float, dev))?) };
+    let ones = |shape: &[i64]| -> Result<Tensor> { Ok(Tensor::f_ones(shape, (Kind::Float, dev))?) };
+
+    let mut mu = vec![0.0_f32; d as usize];
+    mu[0] = 0.08;
+    let mu_t = Tensor::f_from_slice(&mu)?.f_unsqueeze(0)?;
+    let eps = Tensor::f_randn([cfg.num_speakers, d], (Kind::Float, dev))? * 0.25;
+    let col0 = eps.f_select(1, 0)?.f_clamp(-0.02, 0.02)?;
+    let _ = eps.f_select(1, 0)?.f_copy_(&col0);
+    let _ = eps.f_select(0, 3)?.f_zero_()?;
+    let real_spk = &mu_t + &eps;
+    let null_spk = Tensor::f_randn([1, d], (Kind::Float, dev))? * 0.2;
+    let spk_emb = Tensor::f_cat(&[real_spk.shallow_clone(), null_spk.shallow_clone()], 0)?;
+
+    let spk_proj_0 = ones(&[d])?;
+    let spk_proj_1_w = Tensor::f_eye(d, (Kind::Float, dev))? * 0.5;
+    let _ = spk_proj_1_w.f_select(0, 0)?.f_select(0, 0)?.f_fill_(6.0)?;
+    let spk_proj_1_b = zeros(&[d])?;
+
+    let mut pre_map = std::collections::HashMap::new();
+    pre_map.insert("f0_proj.weight".to_owned(), rk(&[cfg.f0_embed_dim, 3 + 2 * cfg.f0_harmonics])?);
+    pre_map.insert("f0_proj.bias".to_owned(), zeros(&[cfg.f0_embed_dim])?);
+    pre_map.insert("rms_proj.weight".to_owned(), rk(&[cfg.rms_embed_dim, 1])?);
+    pre_map.insert("rms_proj.bias".to_owned(), zeros(&[cfg.rms_embed_dim])?);
+    pre_map.insert("cond_in.weight".to_owned(), rk(&[d, cfg.content_dim + cfg.f0_embed_dim + cfg.rms_embed_dim])?);
+    pre_map.insert("cond_in.bias".to_owned(), zeros(&[d])?);
+    for i in 0..cfg.convnext_layers {
+        let p = format!("cond_blocks.{i}");
+        pre_map.insert(format!("{p}.gamma"), ones(&[d])?);
+        pre_map.insert(format!("{p}.dwconv.weight"), rk(&[d, 1, cfg.convnext_kernel])?);
+        pre_map.insert(format!("{p}.dwconv.bias"), zeros(&[d])?);
+        pre_map.insert(format!("{p}.norm.weight"), ones(&[d])?);
+        pre_map.insert(format!("{p}.norm.bias"), zeros(&[d])?);
+        pre_map.insert(format!("{p}.pwconv1.weight"), rk(&[d * cfg.convnext_mult, d])?);
+        pre_map.insert(format!("{p}.pwconv1.bias"), zeros(&[d * cfg.convnext_mult])?);
+        pre_map.insert(format!("{p}.pwconv2.weight"), rk(&[d, d * cfg.convnext_mult])?);
+        pre_map.insert(format!("{p}.pwconv2.bias"), zeros(&[d])?);
+    }
+    pre_map.insert("t_embed.mlp.0.weight".to_owned(), rk(&[d, 256])?);
+    pre_map.insert("t_embed.mlp.0.bias".to_owned(), zeros(&[d])?);
+    pre_map.insert("t_embed.mlp.2.weight".to_owned(), rk(&[d, d])?);
+    pre_map.insert("t_embed.mlp.2.bias".to_owned(), zeros(&[d])?);
+    pre_map.insert("spk_emb.weight".to_owned(), spk_emb);
+    pre_map.insert("spk_proj.0.weight".to_owned(), spk_proj_0.shallow_clone());
+    pre_map.insert("spk_proj.1.weight".to_owned(), spk_proj_1_w.shallow_clone());
+    pre_map.insert("spk_proj.1.bias".to_owned(), spk_proj_1_b.shallow_clone());
+    pre_map.insert("cond_spk_film.1.weight".to_owned(), zeros(&[2 * d, d])?);
+    pre_map.insert("cond_spk_film.1.bias".to_owned(), zeros(&[2 * d])?);
+    pre_map.insert("in_proj.weight".to_owned(), rk(&[d, cfg.n_mels + d])?);
+    pre_map.insert("in_proj.bias".to_owned(), zeros(&[d])?);
+    let head_dim = d / cfg.num_heads;
+    let half = cfg.dit_layers / 2;
+    for i in 0..cfg.dit_layers {
+        let p = format!("blocks.{i}");
+        if i >= half {
+            pre_map.insert(format!("{p}.skip_proj.weight"), rk(&[d, 2 * d])?);
+            pre_map.insert(format!("{p}.skip_proj.bias"), zeros(&[d])?);
+        }
+        pre_map.insert(format!("{p}.qkv.weight"), rk(&[3 * d, d])?);
+        pre_map.insert(format!("{p}.q_norm.weight"), ones(&[head_dim])?);
+        pre_map.insert(format!("{p}.k_norm.weight"), ones(&[head_dim])?);
+        pre_map.insert(format!("{p}.attn_out.weight"), rk(&[d, d])?);
+        pre_map.insert(format!("{p}.mlp.w_gate_up.weight"), rk(&[2 * cfg.ffn_hidden, d])?);
+        pre_map.insert(format!("{p}.mlp.w_down.weight"), rk(&[d, cfg.ffn_hidden])?);
+        pre_map.insert(format!("{p}.adaln.1.weight"), rk(&[ab, d])?);
+        pre_map.insert(format!("{p}.adaln.1.bias"), zeros(&[ab])?);
+        pre_map.insert(format!("{p}.adaln.3.weight"), rk(&[6 * d, ab])?);
+        pre_map.insert(format!("{p}.adaln.3.bias"), zeros(&[6 * d])?);
+    }
+    pre_map.insert("final_adaln.1.weight".to_owned(), rk(&[ab, d])?);
+    pre_map.insert("final_adaln.1.bias".to_owned(), zeros(&[ab])?);
+    pre_map.insert("final_adaln.3.weight".to_owned(), rk(&[2 * d, ab])?);
+    pre_map.insert("final_adaln.3.bias".to_owned(), zeros(&[2 * d])?);
+    pre_map.insert("out_proj.weight".to_owned(), rk(&[cfg.n_mels, d])?);
+    pre_map.insert("out_proj.bias".to_owned(), zeros(&[cfg.n_mels])?);
+
+    let h_real = super::bottleneck::rms_norm(&real_spk, &spk_proj_0, 1e-6)?
+        .f_linear(&spk_proj_1_w, Some(&spk_proj_1_b))?;
+    let h_mean = h_real.f_mean_dim(&[0_i64][..], true, Kind::Float)?;
+    let expected_medoid = (&h_real - &h_mean)
+        .f_square()?
+        .f_sum_dim_intlist(&[1_i64][..], false, Kind::Float)?
+        .f_argmin(0, false)?
+        .int64_value(&[]);
+    let bad_mean = real_spk.f_mean_dim(&[0_i64][..], true, Kind::Float)?;
+    let h_bad_norm = super::bottleneck::rms_norm(&bad_mean, &spk_proj_0, 1e-6)?
+        .f_linear(&spk_proj_1_w, Some(&spk_proj_1_b))?
+        .f_norm()?
+        .f_double_value(&[])?;
+
+    let ft_cfm = Nvc2Cfm::from_pretrain_for_finetune(Weights::new(pre_map), &cfg, dev)?;
+    let ft_params: std::collections::HashMap<String, Tensor> = ft_cfm.parameters().into_iter().collect();
+    let ft_spk = ft_params
+        .get("spk_emb.weight")
+        .ok_or_else(|| anyhow::anyhow!("missing spk_emb.weight"))?;
+    let row0 = ft_spk.f_narrow(0, 0, 1)?;
+    let row1 = ft_spk.f_narrow(0, 1, 1)?;
+    let expected_row0 = real_spk.f_narrow(0, expected_medoid, 1)?;
+    assert!(row0.f_allclose(&expected_row0, 1e-6, 1e-6, false)?, "row 0 must be exact spk_proj medoid");
+    assert!(row1.f_allclose(&null_spk, 1e-6, 1e-6, false)?, "row 1 must preserve null_spk");
+    let h_init_norm = super::bottleneck::rms_norm(&row0, &spk_proj_0, 1e-6)?
+        .f_linear(&spk_proj_1_w, Some(&spk_proj_1_b))?
+        .f_norm()?
+        .f_double_value(&[])?;
+    assert!(
+        h_init_norm < h_bad_norm * 0.6,
+        "expected medoid norm ({h_init_norm}) well below exploded mean norm ({h_bad_norm})"
+    );
+    Ok(())
+}
+
+#[test]
 fn spectral_loss_v2_v25_v3_modes_are_finite_and_distinct() -> Result<()> {
     tch::manual_seed(91);
     let cfg = AudioConfig::default();
@@ -700,6 +1061,43 @@ fn gpu_pitch_shift_and_acoustic_degrade_preserve_shape_mask_and_finiteness() -> 
         0.0
     );
 
+    // Deterministic check of all 8 degradation kinds + zeroed tail
+    let base1 = wav.f_narrow(0, 1, 1)?;
+    let wav8 = base1.f_repeat([8, 1])?;
+    let valid8 = Tensor::f_full([8], 12_000_i64, (Kind::Int64, Device::Cpu))?;
+    let kinds8 = Tensor::f_arange(8, (Kind::Int64, Device::Cpu))?;
+    let deg8 = gpu_acoustic_degrade_kinds(&wav8, Some(&valid8), None, Some(&kinds8))?;
+    assert_eq!(deg8.size(), [8, n]);
+    assert!(deg8.f_isfinite()?.f_all()?.f_int64_value(&[])? != 0);
+    assert_eq!(
+        deg8.f_narrow(1, 12_000, n - 12_000)?.f_abs()?.f_max()?.f_double_value(&[])?,
+        0.0
+    );
+    for k in 0..8_i64 {
+        let diff_k = (deg8.f_select(0, k)?.f_narrow(0, 0, 12_000)?
+            - wav8.f_select(0, k)?.f_narrow(0, 0, 12_000)?)
+        .f_abs()?
+        .f_mean(Kind::Float)?
+        .f_double_value(&[])?;
+        assert!(diff_k > 1e-4, "Degrade kind {k} barely altered signal: {diff_k}");
+    }
+
+    // F0 dropout check (non-mutating + 3..10 frame zero span)
+    use rand::SeedableRng;
+    let f0_orig = Tensor::f_full([4, 60], 220.0, (Kind::Float, Device::Cpu))?;
+    let vuv_orig = Tensor::f_ones([4, 60], (Kind::Float, Device::Cpu))?;
+    let mut rng_f0 = rand::rngs::StdRng::seed_from_u64(42);
+    let (f0_keep, vuv_keep) = apply_f0_dropout(&f0_orig, &vuv_orig, 0.0, &mut rng_f0, 3, 10)?;
+    assert!(f0_keep.f_equal(&f0_orig)?);
+    assert!(vuv_keep.f_equal(&vuv_orig)?);
+    let (f0_drop, vuv_drop) = apply_f0_dropout(&f0_orig, &vuv_orig, 1.0, &mut rng_f0, 3, 10)?;
+    assert_eq!(f0_orig.f_min()?.f_double_value(&[])?, 220.0);
+    for r in 0..4_i64 {
+        let zeros = f0_drop.f_select(0, r)?.f_eq(0.0)?.f_sum(Kind::Int64)?.f_int64_value(&[])?;
+        assert!((3..=20).contains(&zeros), "unexpected zero span count {zeros}");
+        assert!(f0_drop.f_select(0, r)?.f_eq(0.0)?.f_equal(&vuv_drop.f_select(0, r)?.f_eq(0.0)?)?);
+    }
+
     let combo = gpu_timbre_perturb_with_degrade(
         &wav,
         Some(&valid),
@@ -725,7 +1123,7 @@ fn whisper_safe_rms_caps_unvoiced_and_boosts_quiet_voiced() -> Result<()> {
 
     let g_quiet_voiced = compute_whisper_safe_rms_gain(&quiet, sr, 0.16, |_| Ok(0.60))?;
     assert!(
-        (g_quiet_voiced - 8.0).abs() < 1e-6,
+        (g_quiet_voiced - 4.0).abs() < 1e-6,
         "quiet voiced gain={g_quiet_voiced}"
     );
 
@@ -876,6 +1274,48 @@ fn cfm_and_content_do_not_corrupt_skips_or_caller_tensors() -> Result<()> {
         )?;
         assert_eq!(sampled.size(), [b, cfg.n_mels, t_len]);
         assert!(noise.f_equal(&noise_before)?, "sample mutated caller's initial_noise");
+        let sampled_seed999 = cfm.sample(
+            &content,
+            &f0_feats,
+            &rms,
+            Some(&spk),
+            None,
+            Some(&mask),
+            2,
+            OdeMethod::Midpoint,
+            OdeSchedule::FineEnd,
+            Some(999),
+            None,
+            0.8,
+            None,
+            Some(&noise),
+        )?;
+        let det_diff = (sampled - sampled_seed999)
+            .f_abs()?
+            .f_max()?
+            .f_double_value(&[])?;
+        assert!(det_diff < 1e-6, "initial_noise determinism diff={det_diff}");
+        let bad_noise = Tensor::f_zeros([b, cfg.n_mels, t_len + 1], (Kind::Float, dev))?;
+        assert!(
+            cfm.sample(
+                &content,
+                &f0_feats,
+                &rms,
+                Some(&spk),
+                None,
+                None,
+                2,
+                OdeMethod::Midpoint,
+                OdeSchedule::FineEnd,
+                Some(1),
+                None,
+                1.0,
+                None,
+                Some(&bad_noise),
+            )
+            .is_err(),
+            "expected mismatched initial_noise shape to fail"
+        );
 
         // Perturbing blocks.0 weights must change decoder output proportionally via skips[0] -> blocks.3
         let mut altered = cfm.parameters();
@@ -938,5 +1378,418 @@ fn resolve_ref_pretrain_maps_legacy_v2_and_v25_names() -> Result<()> {
     let c_v25 = Checkpoint::open(&p_v25)?;
     let resolved_v25 = super::pipeline::resolve_ref_pretrain(&paths, &p_v25, &c_v25, &Nvc2Options::default())?;
     assert_eq!(resolved_v25.as_deref(), Some(v25_file.as_path()));
+    Ok(())
+}
+
+#[test]
+fn artist_index_protect_and_ood_gate_behavior() -> Result<()> {
+    tch::manual_seed(29);
+    let dev = Device::Cpu;
+    let bank_data = Tensor::f_randn([16, 32], (Kind::Float, dev))?;
+    // Guarantee row 0 is well separated from the rest and create an opposite OOD vector.
+    let row0 = Tensor::f_zeros([1, 32], (Kind::Float, dev))?;
+    let _ = row0.f_narrow(1, 0, 1)?.fill_(5.0);
+    let _ = bank_data.f_narrow(0, 0, 1)?.f_copy_(&row0)?;
+    let ai = ArtistIndex::from_tensor(&bank_data, 32, dev)?;
+
+    let q0 = row0.f_squeeze_dim(0)?;
+    let q1 = &q0 + Tensor::f_randn([32], (Kind::Float, dev))? * 0.25;
+    let q2 = &q0 * -1.0; // OOD opposite direction (top1 sim <= 0.0)
+    let q = Tensor::f_stack(&[q0, q1, q2], 0)?.f_unsqueeze(0)?;
+    let act = Tensor::f_ones([1, 3], (Kind::Bool, dev))?;
+    let vuv = Tensor::f_from_slice(&[1.0_f32, 0.0, 1.0])?.f_view([1, 3])?;
+
+    let out_p1 = ai.mix_with(&q, 0.8, Some(&act), Some(&vuv), 1.0, 0.45, 0.62)?;
+    let out_p8 = ai.mix_with(&q, 0.8, Some(&act), Some(&vuv), 0.8, 0.45, 0.62)?;
+
+    // Unvoiced frame 1: protect=1.0 leaves query untouched; protect=0.8 blends at 0.2*rate.
+    let diff_p1 = (&out_p1.f_select(1, 1)? - &q.f_select(1, 1)?)
+        .f_abs()?
+        .f_max()?
+        .f_double_value(&[])?;
+    let diff_p8 = (&out_p8.f_select(1, 1)? - &q.f_select(1, 1)?)
+        .f_abs()?
+        .f_max()?
+        .f_double_value(&[])?;
+    assert!(diff_p1 < 1e-5, "protect=1.0 moved unvoiced frame by {diff_p1}");
+    assert!(diff_p8 > 1e-3, "protect=0.8 did not blend unvoiced frame: {diff_p8}");
+
+    // Frame 2 is opposite to bank rows -> OOD cosine gate cuts retrieval completely.
+    let diff_ood = (&out_p8.f_select(1, 2)? - &q.f_select(1, 2)?)
+        .f_abs()?
+        .f_max()?
+        .f_double_value(&[])?;
+    assert!(diff_ood < 1e-5, "OOD frame leaked through cosine gate: {diff_ood}");
+    Ok(())
+}
+
+#[test]
+fn compute_active_mask_rejects_dc_and_60hz_808_accepts_440hz() -> Result<()> {
+    let dev = Device::Cpu;
+    let t50 = 20_i64;
+    let n16 = 20 * 320 + 80;
+    let m50 = Tensor::f_ones([1, t50], (Kind::Bool, dev))?;
+    let t = (Tensor::f_arange(n16, (Kind::Float, dev))? / 16_000.0).f_unsqueeze(0)?;
+
+    let wav_dc = Tensor::f_full([1, n16], 0.25, (Kind::Float, dev))?;
+    let wav_60 = (&t * (2.0 * std::f64::consts::PI * 60.0)).f_sin()? * 0.3;
+    let wav_440 = (&t * (2.0 * std::f64::consts::PI * 440.0)).f_sin()? * 0.1;
+
+    assert_eq!(
+        compute_active_mask(&wav_dc, None, &m50, -45.0)?
+            .f_any()?
+            .f_int64_value(&[])?,
+        0
+    );
+    assert_eq!(
+        compute_active_mask(&wav_60, None, &m50, -45.0)?
+            .f_any()?
+            .f_int64_value(&[])?,
+        0
+    );
+    assert_eq!(
+        compute_active_mask(&wav_440, None, &m50, -45.0)?
+            .f_sum(Kind::Int64)?
+            .f_int64_value(&[])?,
+        t50
+    );
+    Ok(())
+}
+
+#[test]
+fn plan_content_windows_and_cfm_initial_noise_guard() -> Result<()> {
+    use super::pipeline::{CONTENT_STRIDE_SAMPLES_16K, CONTENT_WIN_SAMPLES_16K, plan_content_windows};
+
+    for n_short in [400_usize, 200_000, CONTENT_WIN_SAMPLES_16K, CONTENT_WIN_SAMPLES_16K + 319] {
+        assert_eq!(
+            plan_content_windows(n_short, CONTENT_WIN_SAMPLES_16K, CONTENT_STRIDE_SAMPLES_16K),
+            vec![(0, n_short)]
+        );
+    }
+
+    for n_long in [CONTENT_WIN_SAMPLES_16K + 320, 736_100, 1_200_000] {
+        let wins = plan_content_windows(n_long, CONTENT_WIN_SAMPLES_16K, CONTENT_STRIDE_SAMPLES_16K);
+        assert!(wins.len() >= 2);
+        let t50_full = (n_long - 400) / 320 + 1;
+        let mut prev_s: Option<usize> = None;
+        let mut covered_end = 0usize;
+        for &(s, e) in &wins {
+            assert_eq!(s % 320, 0);
+            if let Some(ps) = prev_s {
+                assert!(s > ps);
+            }
+            assert!(e - s >= CONTENT_WIN_SAMPLES_16K);
+            let f_off = s / 320;
+            let t_w = (e - s - 400) / 320 + 1;
+            assert!(f_off <= covered_end);
+            covered_end = covered_end.max(f_off + t_w);
+            prev_s = Some(s);
+        }
+        assert_eq!(wins.last().unwrap().1, n_long);
+        assert_eq!(covered_end, t50_full);
+    }
+    Ok(())
+}
+
+#[test]
+fn vocoder_phase_continuous_across_chunk_boundary() -> Result<()> {
+    let candidates = [
+        Path::new("assets/vocoders/pc_nsf_hifigan_2025"),
+        Path::new("/home/kanoyo/rvc_cfm_work/vocoders/pc_nsf_hifigan_2025/pc_nsf_hifigan_44.1k_hop512_128bin_2025.02"),
+    ];
+    let Some(vdir) = candidates.iter().copied().find(|p| p.is_dir()) else {
+        return Ok(());
+    };
+    let dev = Device::Cpu;
+    let voc = PcNsfHifiganGenerator::load(vdir, dev)?;
+    let mel_ext = Nvc2MelExtractor::new(AudioConfig::default(), dev)?;
+    let t_frames = 600_i64;
+    let n_samp = t_frames * 512;
+    let t = Tensor::f_arange(n_samp, (Kind::Float, dev))? / 44_100.0;
+    let mut tone = Tensor::f_zeros([1, n_samp], (Kind::Float, dev))?;
+    for k in 1..=8 {
+        let kf = f64::from(k);
+        tone = tone + ((&t * (2.0 * std::f64::consts::PI * 180.0 * kf)).f_sin()? * (0.25 / kf)).f_unsqueeze(0)?;
+    }
+    let mel_tone = mel_ext.forward(&tone)?.f_squeeze_dim(0)?;
+    let actual_t = mel_tone.size()[1];
+    let f0_const = Tensor::f_full([actual_t], 180.0, (Kind::Float, dev))?;
+    let y_single = Vec::<f32>::try_from(
+        voc.forward(&mel_tone.f_unsqueeze(0)?, &f0_const.f_unsqueeze(0)?)?
+            .f_view([-1])?
+            .f_to_device(Device::Cpu)?,
+    )?;
+    let y_trim = decode_context_trim(
+        &voc,
+        &mel_tone,
+        &f0_const,
+        DecodeWindow {
+            sr: 44_100,
+            hop_size: 512,
+            core_sec: 6.0,
+            ctx_frames: 16,
+            xfade_ms: 15.0,
+        },
+    )?;
+    let b_samp = ((6.0_f64 * 44_100.0 / 512.0).round() as usize) * 512;
+    let lo = b_samp - 512;
+    let hi = (b_samp + 1024).min(y_single.len()).min(y_trim.len());
+    let mut dot = 0.0_f64;
+    let mut na = 0.0_f64;
+    let mut nb = 0.0_f64;
+    for i in lo..hi {
+        let a = f64::from(y_single[i]);
+        let b = f64::from(y_trim[i]);
+        dot += a * b;
+        na += a * a;
+        nb += b * b;
+    }
+    let corr = dot / (na.sqrt() * nb.sqrt() + 1e-9);
+    assert!(corr > 0.98, "vocoder boundary phase mismatch corr={corr:.4}");
+    Ok(())
+}
+
+#[test]
+fn gpu_formant_preserving_pitch_shift_preserves_vowel_formants() -> Result<()> {
+    let dev = Device::Cpu;
+    let n = 16_000_i64;
+    let sr = 16_000.0_f64;
+    let t = Tensor::f_arange(n, (Kind::Float, dev))? / sr;
+    let f0 = 150.0_f64;
+    let formants = [(700.0_f64, 90.0, 1.0), (1200.0, 120.0, 0.75), (2600.0, 180.0, 0.45)];
+    let mut vowel = Tensor::f_zeros([n], (Kind::Float, dev))?;
+    for k in 1..50 {
+        let fk = f0 * f64::from(k);
+        let h_env = 1.0 / f64::from(k).powf(0.7);
+        let mut tf = 0.03_f64;
+        for &(cf, bw, w) in &formants {
+            tf += w / (1.0 + ((fk - cf) / bw).powi(2));
+        }
+        vowel = vowel + (&t * (2.0 * std::f64::consts::PI * fk)).f_sin()? * (h_env * tf);
+    }
+    let rms = vowel.f_square()?.f_mean(Kind::Float)?.f_sqrt()?.f_double_value(&[])?;
+    let vowel = vowel * (0.15 / rms.max(1e-8));
+    let wav = Tensor::f_stack(&[vowel.shallow_clone(), vowel], 0)?;
+    let shifts = Tensor::f_from_slice(&[5.0_f32, 0.0])?;
+
+    let raw = gpu_pitch_shift(&wav, &shifts, None)?;
+    let fp = gpu_formant_preserving_pitch_shift(&wav, &shifts, None)?;
+    assert!(fp.f_select(0, 1)?.f_equal(&wav.f_select(0, 1)?)?, "0.0 st item must be unchanged");
+
+    // Check F0 moved to ~200 Hz (150 * 2^(5/12))
+    let seg_fp = fp.f_select(0, 0)?.f_narrow(0, 2_000, 12_000)?;
+    let rfft = seg_fp.f_fft_rfft(None, -1, "backward")?;
+    let mag_lo = rfft.f_abs()?.f_narrow(0, 90, 105)?; // bins 90..195 cover 120..260 Hz (0.75s window)
+    let best_idx = mag_lo.f_argmax(0, false)?.f_int64_value(&[])? + 90;
+    let peak_hz = (best_idx as f64) * (sr / 12_000.0);
+    let expected_f0 = 150.0 * (5.0_f64 / 12.0).exp2();
+    assert!((peak_hz - expected_f0).abs() < 12.0, "peak_hz={peak_hz} vs {expected_f0}");
+
+    // Compare Gaussian-smoothed log-mag envelope vs original on 125..4500 Hz
+    let win = Tensor::f_hann_window_periodic(512, true, (Kind::Float, dev))?;
+    let rad = 10_i64;
+    let kx = Tensor::f_arange_start_step(-rad, rad + 1, 1, (Kind::Float, dev))?;
+    let gauss_raw = (&kx / 3.5).f_square()?.f_mul_scalar(-0.5)?.f_exp()?;
+    let gauss = (&gauss_raw / gauss_raw.f_sum(Kind::Float)?).f_view([1, 1, -1])?;
+    let smooth_env = |sig: &Tensor| -> Result<Tensor> {
+        let padded = sig.f_unsqueeze(0)?.f_unsqueeze(1)?.f_reflection_pad1d([256, 256])?.f_squeeze_dim(1)?;
+        let stft = padded.f_stft(512, 128, 512, Some(&win), false, true, true, false)?;
+        let mag = (stft.f_real()?.f_square()? + stft.f_imag()?.f_square()?).f_sqrt()?.f_clamp_min(1e-6)?.f_log()?;
+        let t_stft = mag.size()[2];
+        let bt = mag.f_permute([0, 2, 1])?.f_reshape([t_stft, 1, 257])?;
+        let env = bt.f_reflection_pad1d([rad, rad])?.f_conv1d(&gauss, None::<&Tensor>, [1], [0], [1], 1)?.f_view([t_stft, 257])?;
+        Ok(env
+            .f_narrow(0, 16, t_stft - 32)?
+            .f_narrow(1, 4, 141)?
+            .f_mean_dim(&[0_i64][..], false, Kind::Float)?)
+    };
+    let e_orig = smooth_env(&wav.f_select(0, 0)?)?;
+    let err_raw = (smooth_env(&raw.f_select(0, 0)?)? - &e_orig).f_abs()?.f_mean(Kind::Float)?.f_double_value(&[])?;
+    let err_fp = (smooth_env(&fp.f_select(0, 0)?)? - &e_orig).f_abs()?.f_mean(Kind::Float)?.f_double_value(&[])?;
+    assert!(err_fp < 0.5 * err_raw, "err_fp={err_fp:.4} must be < 0.5 * err_raw={err_raw:.4}");
+    Ok(())
+}
+
+#[test]
+fn should_load_ref_pretrain_skips_auto_load_when_null_cfg_distilled() {
+    let default_opts = Nvc2Options::default();
+    assert!(!should_load_ref_pretrain(true, &default_opts, None));
+    assert!(!should_load_ref_pretrain(true, &default_opts, Some("   ")));
+    assert!(should_load_ref_pretrain(false, &default_opts, None));
+    assert!(should_load_ref_pretrain(false, &default_opts, Some("")));
+    assert!(!should_load_ref_pretrain(false, &default_opts, Some("none")));
+    assert!(!should_load_ref_pretrain(false, &default_opts, Some(" OFF ")));
+    assert!(should_load_ref_pretrain(
+        true,
+        &default_opts,
+        Some("assets/pretrained_nvc2/nvc_v2.pt")
+    ));
+    let explicit_opts = Nvc2Options {
+        vocoder: None,
+        ref_pretrain: Some(PathBuf::from("pretrain.pt")),
+    };
+    assert!(should_load_ref_pretrain(true, &explicit_opts, Some("none")));
+}
+
+#[test]
+fn v3_perceiver_xattn_spkbank_apg_matches_python_numerically() -> Result<()> {
+    let py = Path::new("/home/kanoyo/Projects/NVC/.venv/bin/python");
+    if !py.is_file() {
+        return Ok(());
+    }
+    let tmp = tempfile::tempdir()?;
+    let script = r#"
+import sys, json, torch
+from dataclasses import asdict
+from pathlib import Path
+sys.path.insert(0, "/home/kanoyo/Проекты/gem-rvc-rs")
+from nvc2.config import AudioConfig, ModelConfig
+from nvc2.model import Nvc2Cfm
+from nvc2.checkpoint import atomic_save
+
+out = Path(sys.argv[1])
+torch.manual_seed(1337)
+B, T, T_ref = 2, 16, 20
+acfg = AudioConfig(n_mels=16)
+
+for mode in ("perceiver", "spkbank"):
+    mcfg = ModelConfig(
+        content_in_dim=32, bottleneck_dim=16, content_dim=32,
+        f0_embed_dim=16, rms_embed_dim=8, model_dim=64, num_heads=4,
+        convnext_layers=1, dit_layers=2, ffn_hidden=128, adaln_bottleneck=32,
+        n_mels=16, num_speakers=4,
+        use_decoupled_adaln=True,
+        use_timbre_xattn=True,
+        timbre_tokens=8,
+        timbre_xattn_every=1,
+        use_timbre_perceiver=(mode == "perceiver"),
+    )
+    cfm = Nvc2Cfm(mcfg).eval()
+    # Non-zero initialize last adaln weights so cross-attention & modulation are exercised!
+    with torch.no_grad():
+        for blk in cfm.blocks:
+            blk.adaln[-1].weight.normal_(0.0, 0.05)
+            blk.adaln[-1].bias.normal_(0.0, 0.05)
+        cfm.final_adaln[-1].weight.normal_(0.0, 0.05)
+        cfm.final_adaln[-1].bias.normal_(0.0, 0.05)
+
+    x_t = torch.randn(B, 16, T)
+    t = torch.tensor([0.25, 0.75])
+    c = torch.randn(B, T, 32)
+    f0 = torch.randn(B, T, 19)
+    rms = torch.randn(B, T)
+    hm = torch.randn(B, 16, T)
+    sids = torch.tensor([1, 3], dtype=torch.long)
+    mel_ref = torch.randn(B, 16, T_ref)
+    ref_mask = torch.ones(B, T_ref, dtype=torch.bool)
+    ref_mask[1, -4:] = False
+    noise = torch.randn(B, 16, T)
+
+    with torch.no_grad():
+        if mode == "perceiver":
+            v_out = cfm(x_t, t, c, f0, rms, None, harm_mel=hm, mel_ref=mel_ref, ref_mask=ref_mask)
+            s_apg = cfm.sample(
+                c, f0, rms, None, harm_mel=hm, steps=3, method="midpoint", schedule="fine_end",
+                cfg_scale=1.2, cfg_mode="apg", apg_eta=0.1, initial_noise=noise,
+                mel_ref=mel_ref, ref_mask=ref_mask,
+            )
+            toks_ref = cfm.timbre_perceiver(mel_ref, ref_mask=ref_mask)
+            baked = torch.cat([toks_ref.mean(dim=0, keepdim=True), cfm.null_timbre_tokens], dim=0)
+        else:
+            v_out = cfm(x_t, t, c, f0, rms, sids, harm_mel=hm)
+            s_apg = cfm.sample(
+                c, f0, rms, sids, harm_mel=hm, steps=3, method="midpoint", schedule="fine_end",
+                cfg_scale=1.2, cfg_mode="apg", apg_eta=0.1, initial_noise=noise,
+            )
+            baked = torch.zeros(1)
+
+    atomic_save({
+        "audio_cfg": asdict(acfg),
+        "model_cfg": asdict(mcfg),
+        "cfm": cfm.state_dict(),
+        "io": {
+            "x_t": x_t, "t": t, "c": c, "f0": f0, "rms": rms, "hm": hm,
+            "sids": sids, "mel_ref": mel_ref, "ref_mask": ref_mask, "noise": noise,
+            "v_out": v_out, "s_apg": s_apg, "baked": baked,
+        },
+    }, out / f"{mode}.pt")
+"#;
+    let status = std::process::Command::new(py)
+        .env("CUDA_VISIBLE_DEVICES", "")
+        .arg("-c")
+        .arg(script)
+        .arg(tmp.path())
+        .status()?;
+    assert!(status.success(), "python parity fixture generation failed");
+
+    for mode in ["perceiver", "spkbank"] {
+        let path = tmp.path().join(format!("{mode}.pt"));
+        let mut ckpt = Checkpoint::open(&path)?;
+        let mcfg = ModelConfig::from_json(&ckpt.metadata("model_cfg")?.unwrap())?;
+        let cfm_w = Weights::new(ckpt.weights(Some("cfm"), Device::Cpu)?);
+        let cfm = Nvc2Cfm::from_weights(cfm_w, mcfg.clone(), Device::Cpu)?;
+        let io = Weights::new(ckpt.weights(Some("io"), Device::Cpu)?);
+
+        let x_t = io.get("x_t")?;
+        let t = io.get("t")?;
+        let c = io.get("c")?;
+        let f0 = io.get("f0")?;
+        let rms = io.get("rms")?;
+        let hm = io.get("hm")?;
+        let sids = io.get("sids")?;
+        let mel_ref = io.get("mel_ref")?;
+        let ref_mask = io.get("ref_mask")?;
+        let noise = io.get("noise")?;
+        let py_v = io.get("v_out")?;
+        let py_apg = io.get("s_apg")?;
+        let g = Tensor::from(1.2_f32);
+
+        let cond = cfm.encode_condition(c, f0, rms, None)?;
+        let (rs_v, rs_apg) = if mode == "perceiver" {
+            let v = cfm.forward_with_cond_full(
+                x_t, t, &cond, None, Some(hm), None, Some(mel_ref), Some(ref_mask), None,
+            )?;
+            let s = cfm.sample_full(
+                c, f0, rms, None, Some(hm), None, 3, OdeMethod::Midpoint, OdeSchedule::FineEnd,
+                None, Some(&g), CfgMode::Apg, 0.1, 1.0, None, Some(noise), Some(mel_ref), Some(ref_mask),
+            )?;
+            // Also verify TimbrePerceiver -> baked_timbre_tokens finetune initialization parity!
+            let ft_w = Weights::new(ckpt.weights(Some("cfm"), Device::Cpu)?);
+            let ft_cfm = Nvc2Cfm::from_pretrain_for_finetune_with_artist(
+                ft_w, &mcfg, Device::Cpu, Some((mel_ref, Some(ref_mask))),
+            )?;
+            assert!(ft_cfm.cfg.use_baked_timbre_tokens && !ft_cfm.cfg.use_timbre_perceiver);
+            let baked_rs = ft_cfm
+                .parameters()
+                .into_iter()
+                .find(|(k, _)| k == "baked_timbre_tokens")
+                .unwrap()
+                .1;
+            let baked_diff = (&baked_rs - io.get("baked")?)
+                .f_abs()?
+                .f_max()?
+                .f_double_value(&[])?;
+            assert!(baked_diff < 1e-4, "perceiver baked_timbre_tokens diff={baked_diff}");
+            let v_baked = ft_cfm.forward(
+                x_t, t, c, f0, rms, Some(&Tensor::from_slice(&[0_i64, 1])), Some(hm), None,
+            )?;
+            assert!(bool::try_from(v_baked.f_isfinite()?.f_all()?)?);
+            (v, s)
+        } else {
+            let v = cfm.forward_with_cond_full(
+                x_t, t, &cond, Some(sids), Some(hm), None, None, None, None,
+            )?;
+            let s = cfm.sample_full(
+                c, f0, rms, Some(sids), Some(hm), None, 3, OdeMethod::Midpoint, OdeSchedule::FineEnd,
+                None, Some(&g), CfgMode::Apg, 0.1, 1.0, None, Some(noise), None, None,
+            )?;
+            (v, s)
+        };
+
+        let v_diff = (&rs_v - py_v).f_abs()?.f_max()?.f_double_value(&[])?;
+        let apg_diff = (&rs_apg - py_apg).f_abs()?.f_max()?.f_double_value(&[])?;
+        assert!(v_diff < 1e-4, "{mode} forward max_abs_diff={v_diff}");
+        assert!(apg_diff < 1e-4, "{mode} sample(apg) max_abs_diff={apg_diff}");
+    }
     Ok(())
 }

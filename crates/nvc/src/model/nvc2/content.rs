@@ -269,10 +269,16 @@ pub fn compute_active_mask(
     }
     let frames = padded.f_unfold(1, 400, 320)?;
     let t_avail = t50.min(frames.size()[1]);
-    let mean_sq = frames
-        .f_narrow(1, 0, t_avail)?
-        .f_square()?
-        .f_mean_dim(&[-1_i64][..], false, Kind::Float)?;
+    let seg = frames.f_narrow(1, 0, t_avail)?;
+    // 160-4000 Hz voice-band energy (40 Hz/bin -> bins 4..=100) with RMS-normalized Hann window
+    // so DC and 60 Hz 808 sub-bass bleed do not falsely open the active gate.
+    let hann = Tensor::f_hann_window_periodic(400, true, (Kind::Float, dev))?;
+    let w_norm = &hann * hann.f_square()?.f_mean(Kind::Float)?.f_rsqrt()?;
+    let spec = (&seg * w_norm).f_fft_rfft(None, -1, "backward")?;
+    let bp = spec.f_narrow(-1, 4, 97)?;
+    let mean_sq = (bp.f_real()?.f_square()? + bp.f_imag()?.f_square()?)
+        .f_sum_dim_intlist(&[-1_i64][..], false, Kind::Float)?
+        * (2.0 / (400.0 * 400.0));
     let thr_sq = 10.0_f64.powf(rms_db_thr / 10.0);
 
     let act_prefix = m50
@@ -465,14 +471,31 @@ impl ArtistIndex {
         rate: f64,
         act_mask: Option<&Tensor>,
     ) -> Result<Tensor> {
+        self.mix_with(features, rate, act_mask, None, 0.0, 0.0, 0.0)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn mix_with(
+        &self,
+        features: &Tensor,
+        rate: f64,
+        act_mask: Option<&Tensor>,
+        vuv_mask: Option<&Tensor>,
+        protect: f64,
+        ood_sim_lo: f64,
+        ood_sim_hi: f64,
+    ) -> Result<Tensor> {
         ensure!((0.0..=1.0).contains(&rate), "Retrieval rate must be in [0, 1]");
+        ensure!((0.0..=1.0).contains(&protect), "Protect must be in [0, 1]");
         if rate == 0.0 {
             return Ok(features.shallow_clone());
         }
         let shape = features.size();
+        let spatial = &shape[..shape.len() - 1];
         let flat_feat = features.f_flatten(0, 1)?;
         let n_rows = flat_feat.size()[0];
         let mut chunks = Vec::new();
+        let mut top1_chunks = Vec::new();
         let key_kind = self.keys_t.kind();
         let mut start = 0;
         while start < n_rows {
@@ -486,6 +509,7 @@ impl ArtistIndex {
             let q = (batch / norm).f_to_kind(key_kind)?;
             let scores = q.f_matmul(&self.keys_t)?;
             let (sim, ids) = scores.f_topk(8, 1, true, true)?;
+            top1_chunks.push(sim.f_select(1, 0)?.f_to_kind(Kind::Float)?);
             let dist = sim
                 .f_to_kind(Kind::Float)?
                 .f_neg()?
@@ -508,8 +532,25 @@ impl ArtistIndex {
         }
         let retrieved = Tensor::f_cat(&chunks, 0)?
             .f_reshape(&shape)?
+            .f_to_kind(Kind::Float)?;
+        let dev = features.device();
+        let mut eff_rate = Tensor::f_full(spatial, rate, (Kind::Float, dev))?;
+        if let Some(vuv) = vuv_mask
+            && protect > 0.0
+        {
+            let vp = vuv.f_to_device(dev)?.f_to_kind(Kind::Float)?.f_clamp(0.0, 1.0)?;
+            let gate = &vp + (1.0 - &vp) * (1.0 - protect);
+            eff_rate = &eff_rate * gate;
+        }
+        if ood_sim_hi > ood_sim_lo {
+            let top1_sim = Tensor::f_cat(&top1_chunks, 0)?.f_reshape(spatial)?;
+            let sim_gate = ((top1_sim - ood_sim_lo) / (ood_sim_hi - ood_sim_lo)).f_clamp(0.0, 1.0)?;
+            eff_rate = &eff_rate * sim_gate;
+        }
+        let mixed = features
+            .f_to_kind(Kind::Float)?
+            .f_lerp_tensor(&retrieved, &eff_rate.f_unsqueeze(-1)?)?
             .f_to_kind(features.kind())?;
-        let mixed = features.f_lerp(&retrieved, rate)?;
         if let Some(mask) = act_mask {
             Ok(mixed.f_where_self(&mask.f_unsqueeze(-1)?, features)?)
         } else {

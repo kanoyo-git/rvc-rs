@@ -114,6 +114,8 @@ struct InferOptions {
     f0_method: model::PitchMethod,
     #[arg(long, default_value_t = 0.75)]
     index_rate: f32,
+    #[arg(long, default_value_t = 0.8)]
+    protect: f32,
     #[arg(long, default_value_t = 0)]
     resample_sr: u32,
     #[arg(long, value_enum)]
@@ -286,6 +288,7 @@ fn infer(paths: &Paths, model: &std::path::Path, args: InferOptions) -> Result<(
         pitch: args.pitch,
         f0_method: args.f0_method,
         index_rate: args.index_rate,
+        protect: args.protect,
         resample_sr: args.resample_sr,
         precision: args.precision,
         nvc2_steps: args.nvc2_steps,

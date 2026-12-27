@@ -24,6 +24,28 @@ from .retrieval import ArtistIndex
 from .vocoder import decode_pc_nsf_context_trim, load_pc_nsf_hifigan_fp32
 
 
+CONTENT_WIN_SAMPLES_16K = 384_000
+CONTENT_STRIDE_SAMPLES_16K = 352_000
+
+
+def plan_content_windows(
+    n_samples_16k: int,
+    win_samples: int = CONTENT_WIN_SAMPLES_16K,
+    stride_samples: int = CONTENT_STRIDE_SAMPLES_16K,
+) -> list[tuple[int, int]]:
+    """Plan 320-sample-aligned overlapping 24s windows at 16 kHz for ContentVec."""
+    if n_samples_16k <= win_samples + 319:
+        return [(0, n_samples_16k)]
+    windows: list[tuple[int, int]] = []
+    pos16 = 0
+    while pos16 + win_samples + 319 < n_samples_16k:
+        windows.append((pos16, pos16 + win_samples))
+        pos16 += stride_samples
+    s_last = ((n_samples_16k - win_samples) // 320) * 320
+    windows.append((s_last, n_samples_16k))
+    return windows
+
+
 class Nvc2Pipeline:
     """Zero-DSP end-to-end 44.1 kHz inference pipeline."""
 
@@ -103,6 +125,129 @@ class Nvc2Pipeline:
         return f0_full, vuv_full
 
     @torch.no_grad()
+    def _encode_content_full(
+        self,
+        wav_44: np.ndarray,
+        f0_86_full: torch.Tensor,
+        total_frames: int,
+        retrieval_rate: float,
+        protect: float,
+        ood_sim_lo: float,
+        ood_sim_hi: float,
+    ) -> torch.Tensor:
+        """Encode global 50 Hz content with 24s windows (2s overlap) and resample once to 86 Hz."""
+        wav_16_full = soxr.resample(
+            wav_44, self.audio_cfg.sr, self.audio_cfg.analysis_sr, quality="HQ"
+        ).astype(np.float32)
+        if len(wav_16_full) < 400:
+            wav_16_full = np.pad(wav_16_full, (0, 400 - len(wav_16_full)))
+        n16 = len(wav_16_full)
+        t50_full = (n16 - 400) // 320 + 1
+        windows = plan_content_windows(n16)
+
+        if len(windows) == 1:
+            w16_t = torch.from_numpy(wav_16_full).to(self.device).unsqueeze(0)
+            len16 = torch.tensor([n16], device=self.device, dtype=torch.long)
+            h50, m50_full = self.extractor(w16_t, len16)
+            h_in, act50 = normalize_content(
+                h50,
+                w16_t,
+                len16,
+                m50_full,
+                content_norm=self.model_cfg.content_norm,
+                rms_db_thr=self.model_cfg.active_in_rms_db,
+            )
+            if retrieval_rate > 0.0 and self.index is not None:
+                vuv_50 = F.interpolate(
+                    (f0_86_full > 30.0).float().unsqueeze(1),
+                    size=h_in.shape[1],
+                    mode="linear",
+                    align_corners=False,
+                ).squeeze(1)
+                h_in = self.index.mix(
+                    h_in,
+                    retrieval_rate,
+                    act_mask=act50,
+                    vuv_mask=vuv_50,
+                    protect=protect,
+                    ood_sim_lo=ood_sim_lo,
+                    ood_sim_hi=ood_sim_hi,
+                )
+            c50_full, _, _ = self.bottleneck(h_in, act50)
+        else:
+            ov_50 = (CONTENT_WIN_SAMPLES_16K - 400) // 320 + 1 - (CONTENT_STRIDE_SAMPLES_16K // 320)
+            fade_idx = torch.arange(ov_50, device=self.device, dtype=torch.float32) + 0.5
+            fade_in = 0.5 - 0.5 * torch.cos(math.pi * fade_idx / float(ov_50))
+            c50_accum: torch.Tensor | None = None
+            c50_w_sum = torch.zeros((1, t50_full, 1), device=self.device, dtype=torch.float32)
+            m50_full: torch.Tensor | None = None
+
+            for idx, (s16, e16) in enumerate(windows):
+                seg_16 = wav_16_full[s16:e16]
+                w16_t = torch.from_numpy(seg_16).to(self.device).unsqueeze(0)
+                len16 = torch.tensor([len(seg_16)], device=self.device, dtype=torch.long)
+                h50_w, m50_w = self.extractor(w16_t, len16)
+                h_in_w, act50_w = normalize_content(
+                    h50_w,
+                    w16_t,
+                    len16,
+                    m50_w,
+                    content_norm=self.model_cfg.content_norm,
+                    rms_db_thr=self.model_cfg.active_in_rms_db,
+                )
+                t50_w = h_in_w.shape[1]
+                if retrieval_rate > 0.0 and self.index is not None:
+                    f86_s = max(0, min(total_frames - 1, int(round(s16 * total_frames / n16))))
+                    f86_e = max(f86_s + 1, min(total_frames, int(round(e16 * total_frames / n16))))
+                    vuv_50_w = F.interpolate(
+                        (f0_86_full[:, f86_s:f86_e] > 30.0).float().unsqueeze(1),
+                        size=t50_w,
+                        mode="linear",
+                        align_corners=False,
+                    ).squeeze(1)
+                    h_in_w = self.index.mix(
+                        h_in_w,
+                        retrieval_rate,
+                        act_mask=act50_w,
+                        vuv_mask=vuv_50_w,
+                        protect=protect,
+                        ood_sim_lo=ood_sim_lo,
+                        ood_sim_hi=ood_sim_hi,
+                    )
+                c50_w, _, _ = self.bottleneck(h_in_w, act50_w)
+                f_off = s16 // 320
+                if c50_accum is None or m50_full is None:
+                    t_alloc = max(t50_full, f_off + t50_w)
+                    c50_accum = torch.zeros(
+                        (1, t_alloc, c50_w.shape[-1]), device=self.device, dtype=torch.float32
+                    )
+                    if t_alloc > t50_full:
+                        c50_w_sum = torch.zeros((1, t_alloc, 1), device=self.device, dtype=torch.float32)
+                    m50_full = torch.zeros((1, t_alloc), device=self.device, dtype=m50_w.dtype)
+                elif f_off + t50_w > c50_accum.shape[1]:
+                    extra = f_off + t50_w - c50_accum.shape[1]
+                    c50_accum = F.pad(c50_accum, (0, 0, 0, extra))
+                    c50_w_sum = F.pad(c50_w_sum, (0, 0, 0, extra))
+                    m50_full = F.pad(m50_full, (0, extra), value=False)
+
+                win_w = torch.ones(t50_w, device=self.device, dtype=torch.float32)
+                k_fade = min(ov_50, max(1, t50_w // 2))
+                if idx > 0:
+                    win_w[:k_fade] *= fade_in[:k_fade]
+                if idx + 1 < len(windows):
+                    win_w[-k_fade:] *= 1.0 - fade_in[:k_fade]
+                w_col = win_w.view(1, t50_w, 1)
+                c50_accum[:, f_off : f_off + t50_w, :] += c50_w.float() * w_col
+                c50_w_sum[:, f_off : f_off + t50_w, :] += w_col
+                m50_full[:, f_off : f_off + t50_w] |= m50_w
+
+            assert c50_accum is not None and m50_full is not None
+            c50_full = c50_accum / c50_w_sum.clamp_min(1e-6)
+
+        c_512_full, _ = resample_content_to_mel(c50_full, m50_full, total_frames)
+        return c_512_full
+
+    @torch.no_grad()
     def convert(
         self,
         wav_in: np.ndarray,
@@ -113,14 +258,24 @@ class Nvc2Pipeline:
         schedule: str = "fine_end",
         method: str = "midpoint",
         cfg_scale: float = 0.0,
+        cfg_mode: str = "std",
+        apg_eta: float = 0.0,
         cfg_taper_4k_6k: bool = False,
         cfg_taper_hz: tuple[float, float] | None = None,
         retrieval_rate: float = 0.0,
+        protect: float = 0.8,
+        ood_sim_lo: float = 0.45,
+        ood_sim_hi: float = 0.62,
         temperature: float = 1.0,
         use_ref_cfg: bool = False,
         match_input_rms: bool = True,
         whisper_safe_rms: bool = True,
+        max_uv_interp_frames: int = 0,
+        f0_offset: float | None = None,
+        f0_interp_mode: str = "loglin",
         seed: int = 42,
+        ref_wav: np.ndarray | None = None,
+        ref_sr: int | None = None,
     ) -> tuple[np.ndarray, dict[str, float]]:
         t0 = time.perf_counter()
         if use_ref_cfg and self.ref_cfm is None:
@@ -145,7 +300,7 @@ class Nvc2Pipeline:
                     p16 = soxr.resample((probe_44 * p_scale).astype(np.float32), self.audio_cfg.sr, self.audio_cfg.analysis_sr, quality="HQ").astype(np.float32)
                     f0_p, vuv_p = self.rmvpe(torch.from_numpy(p16).to(self.device))
                     voiced_ratio = float(((f0_p > 40.0) & (vuv_p > 0.15)).float().mean().item())
-                    max_g = 2.0 if voiced_ratio < 0.18 else 8.0
+                    max_g = 2.0 if voiced_ratio < 0.18 else 4.0
                 g = max(0.25, min(max_g, self.target_active_rms / med_rms))
                 pk = float(np.max(np.abs(wav_44)))
                 if pk > 1e-6:
@@ -189,10 +344,48 @@ class Nvc2Pipeline:
         mel_accum = torch.zeros((self.audio_cfg.n_mels, total_frames), device=self.device, dtype=torch.float32)
         mel_w = torch.zeros((1, total_frames), device=self.device, dtype=torch.float32)
         spk_t = torch.tensor([spk_id], device=self.device, dtype=torch.long)
+        mel_ref_t: torch.Tensor | None = None
+        ref_mask_t: torch.Tensor | None = None
+        if ref_wav is not None and self.model_cfg.use_timbre_perceiver and not self.model_cfg.use_baked_timbre_tokens:
+            rw = ref_wav.mean(axis=1) if ref_wav.ndim > 1 else ref_wav
+            rsr = int(ref_sr if ref_sr is not None else self.audio_cfg.sr)
+            rw44 = soxr.resample(rw.astype(np.float32), rsr, self.audio_cfg.sr, quality="HQ").astype(np.float32) if rsr != self.audio_cfg.sr else rw.astype(np.float32)
+            raw_ref = self.mel_ext(torch.from_numpy(rw44).to(self.device).unsqueeze(0))
+            mel_ref_t = self.mel_ext.normalize(raw_ref)
+            ref_mask_t = raw_ref.amax(dim=1) > -10.5
+            if not bool(ref_mask_t.any().item()):
+                ref_mask_t = torch.ones_like(ref_mask_t)
         pitch_scale = 2.0 ** (shift_st / 12.0)
         if abs(shift_st) > 1e-4:
             f0_100_full = torch.where(f0_100_full > 30.0, (f0_100_full * pitch_scale).clamp(40.0, 1200.0), f0_100_full)
-        f0_86_full, vuv_86_full = align_f0_vuv_to_mel(f0_100_full.unsqueeze(0), vuv_100_full.unsqueeze(0), total_frames, centered=True)
+        eff_f0_offset = float(f0_offset) if f0_offset is not None else (0.0 if bool(getattr(self.vocoder, "mini_nsf", True)) else 0.07)
+        f0_86_full, vuv_86_full = align_f0_vuv_to_mel(
+            f0_100_full.unsqueeze(0),
+            vuv_100_full.unsqueeze(0),
+            total_frames,
+            centered=True,
+            offset=eff_f0_offset,
+            mode=f0_interp_mode,
+        )
+        c_512_full = self._encode_content_full(
+            wav_44,
+            f0_86_full,
+            total_frames,
+            retrieval_rate=retrieval_rate,
+            protect=protect,
+            ood_sim_lo=ood_sim_lo,
+            ood_sim_hi=ood_sim_hi,
+        )
+        rms_norm_full = extract_log_rms_86hz(
+            torch.from_numpy(wav_44).to(self.device), self.audio_cfg
+        ).unsqueeze(0)
+        gen_eps = torch.Generator(device=self.device).manual_seed(int(seed))
+        eps_full = torch.randn(
+            (1, self.audio_cfg.n_mels, total_frames + 16),
+            device=self.device,
+            dtype=torch.float32,
+            generator=gen_eps,
+        )
 
         pos = 0
         chunk_idx = 0
@@ -205,26 +398,23 @@ class Nvc2Pipeline:
                 seg_44 = np.pad(seg_44, (0, min_tail - len(seg_44)))
                 n_frames = len(seg_44) // hop
 
-            seg_16 = soxr.resample(seg_44, self.audio_cfg.sr, self.audio_cfg.analysis_sr, quality="HQ").astype(np.float32)
             f_start = pos // hop
             f_avail = min(total_frames, f_start + n_frames) - f_start
             f0_86 = f0_86_full[:, f_start : f_start + f_avail]
             vuv_86 = vuv_86_full[:, f_start : f_start + f_avail]
+            c_512 = c_512_full[:, f_start : f_start + f_avail, :]
             if f_avail < n_frames:
                 f0_86 = F.pad(f0_86, (0, n_frames - f_avail))
                 vuv_86 = F.pad(vuv_86, (0, n_frames - f_avail))
+                c_512 = F.pad(c_512, (0, 0, 0, n_frames - f_avail))
+            r_avail = min(rms_norm_full.shape[-1], f_start + n_frames) - f_start
+            rms_norm = rms_norm_full[:, f_start : f_start + r_avail]
+            if r_avail < n_frames:
+                rms_norm = F.pad(rms_norm, (0, n_frames - r_avail), value=-2.0)
+
             f0_feats = encode_f0_features(f0_86, vuv_86, harmonics=self.model_cfg.f0_harmonics)
             harm_mel = build_harmonic_mel_comb(f0_86, vuv_86, self.mel_ext) if self.model_cfg.use_harm_comb else None
-            rms_norm = extract_log_rms_86hz(torch.from_numpy(seg_44).to(self.device), self.audio_cfg).unsqueeze(0)
-
-            w16_t = torch.from_numpy(seg_16).to(self.device).unsqueeze(0)
-            len16 = torch.tensor([len(seg_16)], device=self.device, dtype=torch.long)
-            h50, m50 = self.extractor(w16_t, len16)
-            h_in, act50 = normalize_content(h50, w16_t, len16, m50, content_norm=self.model_cfg.content_norm, rms_db_thr=self.model_cfg.active_in_rms_db)
-            if retrieval_rate > 0.0 and self.index is not None:
-                h_in = self.index.mix(h_in, retrieval_rate, act_mask=act50)
-            c50, _, _ = self.bottleneck(h_in, act50)
-            c_512, _ = resample_content_to_mel(c50, m50, n_frames)
+            eps_chunk = eps_full[:, :, f_start : f_start + n_frames]
 
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=self.device.type == "cuda"):
                 pred_mel = self.cfm.sample(
@@ -238,8 +428,13 @@ class Nvc2Pipeline:
                     method=method,
                     seed=seed + chunk_idx,
                     cfg_scale=cfg_arg,
+                    cfg_mode=cfg_mode,
+                    apg_eta=apg_eta,
                     temperature=temperature,
                     ref_cfm=(self.ref_cfm if use_ref_cfg else None),
+                    initial_noise=eps_chunk,
+                    mel_ref=mel_ref_t,
+                    ref_mask=ref_mask_t,
                 )
             pred_log_mel = self.mel_ext.denormalize(pred_mel.float()).squeeze(0)
 
@@ -270,6 +465,7 @@ class Nvc2Pipeline:
                 core_sec=6.0,
                 ctx_frames=16,
                 xfade_ms=15.0,
+                max_uv_interp_frames=max_uv_interp_frames,
             )
         else:
             res = decode_bigvgan_context_trim(self.vocoder, blended_mel, sr=self.audio_cfg.sr, hop_size=hop, core_sec=6.0, ctx_frames=16, xfade_ms=15.0)

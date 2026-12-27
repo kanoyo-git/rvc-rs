@@ -67,6 +67,12 @@ class ModelConfig:
     spk_dropout_prob: float = 0.10
     use_spk_norm: bool = False
     use_cond_film: bool = False
+    use_decoupled_adaln: bool = False
+    use_timbre_xattn: bool = False
+    timbre_tokens: int = 16
+    timbre_xattn_every: int = 1
+    use_timbre_perceiver: bool = False
+    use_baked_timbre_tokens: bool = False
     grad_checkpoint: bool = False
 
     @classmethod
@@ -114,11 +120,22 @@ class TrainConfig:
     pitch_perturb_range: tuple[float, float] = (0.0, 0.0)
     pitch_perturb_prob: float = 0.0
     degrade_prob: float = 0.0
+    bn_degrade_prob: float = 0.0
+    f0_drop_prob: float = 0.0
+    adv_lr_decay: bool = True
     sampler_mode: str = "speaker"
+    bn_noise_std: float = 0.0
+    gpu_pitch_perturb: float = 0.0
+    gpu_pitch_prob: float = 0.55
+    perturb_warp_min: float = 0.78
+    perturb_warp_max: float = 1.28
+    perturb_eq_db: float = 7.0
+    two_view_inv: bool = False
+    inv_pert_only: bool = False
 
     def scaled_schedules(self) -> TrainConfig:
-        """Keep GRL and invariance ramp ratios proportional when scaling past 12k steps."""
-        scale = max(1.0, self.max_steps / 12_000.0)
+        """Keep GRL/invariance ramps compact (600..3000 on 100k runs) so CFM never locks onto bottleneck speaker leakage."""
+        scale = min(2.0, max(1.0, self.max_steps / 12_000.0))
         return replace(
             self,
             grl_start_step=round(self.grl_start_step * scale),
@@ -148,6 +165,7 @@ class FinetuneConfig:
     pitch_shift_range: tuple[float, float] = (0.0, 0.0)
     pitch_perturb_prob: float = 0.0
     degrade_prob: float = 0.0
+    f0_drop_prob: float = 0.0
     v3_spectral: bool = False
     l2sp_weight: float = 0.0
     null_cfg_prob: float = 0.0

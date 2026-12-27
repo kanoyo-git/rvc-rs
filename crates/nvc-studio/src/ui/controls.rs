@@ -427,48 +427,59 @@ pub fn DropZone(
                     }
                 }
             />
-            <Icon kind=IconKind::Upload class="drop-icon" />
-            <span class="drop-text">
-                <span class="drop-title">{move || st.t(title.get())}</span>
-                {hint.map(|h| view! { <span class="drop-hint">{move || st.t(h)}</span> })}
-            </span>
-            <span
-                class="drop-name mono"
-                attr:data-empty=move || if files().is_empty() { "true" } else { "false" }
+            <div class="drop-lead">
+                <Icon kind=IconKind::Upload class="drop-icon" />
+                <span class="drop-text">
+                    <span class="drop-title">{move || st.t(title.get())}</span>
+                    {hint.map(|h| view! { <span class="drop-hint">{move || st.t(h)}</span> })}
+                </span>
+            </div>
+            <div
+                class="drop-file"
+                data-empty=move || if files().is_empty() { "true" } else { "false" }
             >
-                {move || {
-                    let list = files();
-                    if list.is_empty() {
-                        st.t(Msg::NoFile).to_owned()
-                    } else if list.len() > 1 {
-                        format_one(st.t(Msg::FilesSelected), &list.len().to_string())
-                    } else {
-                        list[0].name()
+                <span
+                    class="drop-name mono"
+                    data-empty=move || if files().is_empty() { "true" } else { "false" }
+                    title=move || {
+                        let list = files();
+                        (list.len() == 1).then(|| list[0].name())
                     }
-                }}
-            </span>
-            <button
-                type="button"
-                class="drop-clear icon-btn"
-                hidden=move || files().is_empty()
-                aria-label=move || {
-                    if files().len() > 1 {
-                        st.t(Msg::ClearFiles)
-                    } else {
-                        st.t(Msg::ClearFile)
+                >
+                    {move || {
+                        let list = files();
+                        if list.is_empty() {
+                            st.t(Msg::NoFile).to_owned()
+                        } else if list.len() > 1 {
+                            format_one(st.t(Msg::FilesSelected), &list.len().to_string())
+                        } else {
+                            list[0].name()
+                        }
+                    }}
+                </span>
+                <button
+                    type="button"
+                    class="drop-clear icon-btn"
+                    hidden=move || files().is_empty()
+                    aria-label=move || {
+                        if files().len() > 1 {
+                            st.t(Msg::ClearFiles)
+                        } else {
+                            st.t(Msg::ClearFile)
+                        }
                     }
-                }
-                on:click=move |ev: web_sys::MouseEvent| {
-                    ev.prevent_default();
-                    ev.stop_propagation();
-                    if let Some(input) = input_ref.get_untracked() {
-                        input.set_value("");
+                    on:click=move |ev: web_sys::MouseEvent| {
+                        ev.prevent_default();
+                        ev.stop_propagation();
+                        if let Some(input) = input_ref.get_untracked() {
+                            input.set_value("");
+                        }
+                        st.set_files(id, Vec::new());
                     }
-                    st.set_files(id, Vec::new());
-                }
-            >
-                <Icon kind=IconKind::Close />
-            </button>
+                >
+                    <Icon kind=IconKind::Close />
+                </button>
+            </div>
         </div>
     }
     .into_any()
@@ -703,10 +714,10 @@ pub fn JobActionBar(
         }
     };
     let is_busy = move || {
-        pane_sig.get().running
-            || pane_sig.get().uploading
-            || st.is_busy()
-            || primary_disabled.is_some_and(|d| d.get())
+        let p = pane_sig.get();
+        let busy = st.is_busy();
+        let blocked = primary_disabled.is_some_and(|d| d.get());
+        p.running || p.uploading || busy || blocked
     };
 
     view! {
@@ -1509,6 +1520,7 @@ pub fn require_non_empty(val: &str, err_msg: &str) -> Result<String, String> {
 pub fn pretrain_display_name(path: &str) -> String {
     let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
     match file {
+        "nvc_v3.pt" | "ckpt_100000.pt" => "NVC V3".to_owned(),
         "nvc_v2.pt" | "ckpt_60000.pt" => "NVC V2".to_owned(),
         "nvc_v2_5.pt" | "ckpt_15000.pt" => "NVC V2.5".to_owned(),
         other => other.to_owned(),
@@ -1529,6 +1541,8 @@ mod pretrain_label_tests {
 
     #[test]
     fn maps_canonical_and_legacy_pretrain_filenames() {
+        assert_eq!(pretrain_display_name("assets/pretrained_nvc2/nvc_v3.pt"), "NVC V3");
+        assert_eq!(pretrain_display_name("assets/pretrained_nvc2/ckpt_100000.pt"), "NVC V3");
         assert_eq!(pretrain_display_name("assets/pretrained_nvc2/nvc_v2.pt"), "NVC V2");
         assert_eq!(pretrain_display_name("assets/pretrained_nvc2/ckpt_60000.pt"), "NVC V2");
         assert_eq!(pretrain_display_name("assets/pretrained_nvc2/nvc_v2_5.pt"), "NVC V2.5");

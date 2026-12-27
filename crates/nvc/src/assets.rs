@@ -41,16 +41,24 @@ const FCPE_SHA256: &str = "b9aeaeb673436eeda50ceafd632aa681aa63417e52eae4207503d
 const FCPE_PATH: &str = "assets/fcpe/fcpe_c_v001.pt";
 
 const NVC2_VOCODER_CONFIG: Remote = Remote {
-    url: "https://huggingface.co/kanoyo/NVC-Pretrained/resolve/main/vocoders/nsf_hifigan_2024/config.json",
-    size: 569,
-    sha256: "3500d9a23b81d69b1204bcd699aea501c528c7d232e905afbbc39a3db6089220",
+    url: "https://github.com/kanoyo-git/rvc-rs/releases/download/resources/pc_nsf_hifigan_2025_config.json",
+    size: 607,
+    sha256: "983bb78f45f6790e573033bfab46163743e0182d564fc5eca6938743cca6a2ea",
 };
 const NVC2_VOCODER_MODEL: Remote = Remote {
-    url: "https://huggingface.co/kanoyo/NVC-Pretrained/resolve/main/vocoders/nsf_hifigan_2024/model.ckpt",
-    size: 56_816_642,
-    sha256: "6512580252c2675b46d7d81845d33223c2450cc5d6590afd83f6e21319d47fe8",
+    url: "https://github.com/kanoyo-git/rvc-rs/releases/download/resources/pc_nsf_hifigan_2025_model.ckpt",
+    size: 56_663_267,
+    sha256: "d6dd28909d2a1a2dcf74b3e3aa0b82b48695b87979fdf41561940aeecd85c67f",
 };
 const NVC2_PRETRAINS: &[(&str, Remote)] = &[
+    (
+        "nvc_v3.pt",
+        Remote {
+            url: "https://github.com/kanoyo-git/rvc-rs/releases/download/resources/nvc_v3.pt",
+            size: 209_543_566,
+            sha256: "5c9c2eaa57e0adb9b428a459a642701d01833c0b9686d3c83063230b23ea001e",
+        },
+    ),
     (
         "nvc_v2.pt",
         Remote {
@@ -223,8 +231,8 @@ fn plan_vocoder(paths: &Paths, out: &mut Vec<Missing>) {
     if paths.resolve_nvc2_vocoder(None).is_ok() {
         return;
     }
-    out.push(Missing::remote("nsf_hifigan_2024/config.json", &NVC2_VOCODER_CONFIG));
-    out.push(Missing::remote("nsf_hifigan_2024/model.ckpt", &NVC2_VOCODER_MODEL));
+    out.push(Missing::remote("pc_nsf_hifigan_2025/config.json", &NVC2_VOCODER_CONFIG));
+    out.push(Missing::remote("pc_nsf_hifigan_2025/model.ckpt", &NVC2_VOCODER_MODEL));
 }
 
 fn plan_separation(paths: &Paths, preset: &str, out: &mut Vec<Missing>) -> Result<()> {
@@ -433,18 +441,18 @@ pub fn voice(
     Ok(())
 }
 
-/// Download the 44.1 kHz NSF-HiFiGAN vocoder for NVC v2 if no vocoder is installed locally.
+/// Download the 44.1 kHz PC-NSF-HiFiGAN vocoder for NVC v2/v3 if no vocoder is installed locally.
 pub fn vocoder(paths: &Paths, report: &mut impl FnMut(&str) -> ControlFlow<()>) -> Result<()> {
     if paths.resolve_nvc2_vocoder(None).is_ok() {
         return Ok(());
     }
-    let directory = paths.vocoders.join("nsf_hifigan_2024");
+    let directory = paths.vocoders.join("pc_nsf_hifigan_2025");
     fetch(&directory.join("config.json"), &NVC2_VOCODER_CONFIG, report)?;
     fetch(&directory.join("model.ckpt"), &NVC2_VOCODER_MODEL, report)?;
     Ok(())
 }
 
-/// Resolve an NVC v2 pretrain path, downloading built-in `NVC V2` / `NVC V2.5` pretrains when absent.
+/// Resolve an NVC v2/v3 pretrain path, downloading built-in `NVC V3` / `NVC V2.5` / `NVC V2` pretrains when absent.
 pub fn pretrain_if_known(
     paths: &Paths,
     requested: &Path,
@@ -458,6 +466,7 @@ pub fn pretrain_if_known(
         return Ok(joined);
     }
     let canonical = match requested.file_name().and_then(|s| s.to_str()) {
+        Some("nvc_v3.pt" | "ckpt_100000.pt") => Some("nvc_v3.pt"),
         Some("nvc_v2.pt" | "ckpt_60000.pt") => Some("nvc_v2.pt"),
         Some("nvc_v2_5.pt" | "ckpt_15000.pt") => Some("nvc_v2_5.pt"),
         _ => None,
@@ -537,10 +546,10 @@ mod tests {
         let mut planned = Vec::new();
         plan_vocoder(&paths, &mut planned);
         assert_eq!(planned.len(), 2);
-        assert_eq!(planned[0].name, "nsf_hifigan_2024/config.json");
-        assert_eq!(planned[1].name, "nsf_hifigan_2024/model.ckpt");
+        assert_eq!(planned[0].name, "pc_nsf_hifigan_2025/config.json");
+        assert_eq!(planned[1].name, "pc_nsf_hifigan_2025/model.ckpt");
 
-        let vdir = paths.vocoders.join("nsf_hifigan_2024");
+        let vdir = paths.vocoders.join("pc_nsf_hifigan_2025");
         fs::create_dir_all(&vdir)?;
         fs::write(vdir.join("config.json"), b"{}")?;
         fs::write(vdir.join("model.ckpt"), b"weights")?;
@@ -558,12 +567,19 @@ mod tests {
         let paths = Paths::new(dir.path())?;
         let pre_dir = paths.root.join("assets/pretrained_nvc2");
         fs::create_dir_all(&pre_dir)?;
+        let v3 = pre_dir.join("nvc_v3.pt");
         let v2 = pre_dir.join("nvc_v2.pt");
         let v25 = pre_dir.join("nvc_v2_5.pt");
+        fs::write(&v3, b"v3")?;
         fs::write(&v2, b"v2")?;
         fs::write(&v25, b"v25")?;
 
         let mut noop = |_: &str| ControlFlow::Continue(());
+        assert_eq!(
+            pretrain_if_known(&paths, Path::new("assets/pretrained_nvc2/nvc_v3.pt"), &mut noop)?,
+            v3
+        );
+        assert_eq!(pretrain_if_known(&paths, Path::new("ckpt_100000.pt"), &mut noop)?, v3);
         assert_eq!(
             pretrain_if_known(&paths, Path::new("assets/pretrained_nvc2/nvc_v2.pt"), &mut noop)?,
             v2

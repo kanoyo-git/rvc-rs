@@ -95,6 +95,12 @@ pub struct ModelConfig {
     pub spk_dropout_prob: f64,
     pub use_spk_norm: bool,
     pub use_cond_film: bool,
+    pub use_decoupled_adaln: bool,
+    pub use_timbre_xattn: bool,
+    pub timbre_tokens: i64,
+    pub timbre_xattn_every: usize,
+    pub use_timbre_perceiver: bool,
+    pub use_baked_timbre_tokens: bool,
     pub grad_checkpoint: bool,
 }
 
@@ -128,12 +134,25 @@ impl Default for ModelConfig {
             spk_dropout_prob: 0.10,
             use_spk_norm: false,
             use_cond_film: false,
+            use_decoupled_adaln: false,
+            use_timbre_xattn: false,
+            timbre_tokens: 16,
+            timbre_xattn_every: 1,
+            use_timbre_perceiver: false,
+            use_baked_timbre_tokens: false,
             grad_checkpoint: false,
         }
     }
 }
 
 impl ModelConfig {
+    pub fn has_timbre_xattn(&self) -> bool {
+        self.use_timbre_xattn || self.use_timbre_perceiver || self.use_baked_timbre_tokens
+    }
+
+    pub fn block_has_xattn(&self, layer_idx: usize) -> bool {
+        self.has_timbre_xattn() && layer_idx.is_multiple_of(self.timbre_xattn_every.max(1))
+    }
     pub fn from_json(value: &Value) -> Result<Self> {
         let mut cfg: Self =
             serde_json::from_value(value.clone()).context("parsing NVC v2 model_cfg")?;
@@ -156,8 +175,8 @@ impl ModelConfig {
             "dit_layers must be positive even"
         );
         ensure!(
-            !cfg.use_spk_norm && !cfg.use_cond_film,
-            "experimental use_spk_norm/use_cond_film checkpoints are not supported"
+            !cfg.use_spk_norm,
+            "experimental use_spk_norm checkpoints are not supported"
         );
         Ok(cfg)
     }
@@ -188,6 +207,24 @@ pub enum OdeMethod {
     Midpoint,
     Euler,
     Heun,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize, ValueEnum)]
+#[serde(rename_all = "snake_case")]
+pub enum CfgMode {
+    #[default]
+    Std,
+    Apg,
+}
+
+impl CfgMode {
+    pub fn parse(s: &str) -> Result<Self> {
+        match s {
+            "std" => Ok(Self::Std),
+            "apg" => Ok(Self::Apg),
+            _ => bail!("unknown NVC v2 CFG mode {s:?}"),
+        }
+    }
 }
 
 impl OdeSchedule {

@@ -96,11 +96,16 @@ class InvBottleneck(nn.Module):
         h: torch.Tensor,
         act_mask: torch.Tensor | None = None,
         update_stats: bool = True,
+        noise_std: float = 0.0,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         raw = self.proj_in(h.float())
         rep = self.bn_pre(raw, mask=act_mask, update_stats=update_stats) if self.bn_pre is not None else raw
         z = F.normalize(rep, dim=-1)
-        c50 = self.proj_out(z)
+        if self.training and noise_std > 0.0:
+            z_out = F.normalize(rep + torch.randn_like(rep) * float(noise_std), dim=-1)
+        else:
+            z_out = z
+        c50 = self.proj_out(z_out)
         if act_mask is not None:
             m = act_mask.unsqueeze(-1).float()
             rep = rep * m
@@ -132,7 +137,9 @@ class SpeakerAdversary(nn.Module):
 
         flat_r = rev.reshape(B * T, D)[valid_f]
         flat_y = sids.unsqueeze(1).expand(B, T).reshape(-1)[valid_f]
-        logits_f = self.frame_head(flat_r)
+        hf = F.normalize(self.frame_head[1](self.frame_head[0](flat_r)), dim=-1)
+        wf = F.normalize(self.frame_head[2].weight, dim=-1)
+        logits_f = F.linear(hf, wf, self.frame_head[2].bias) * 16.0
         loss_f = F.cross_entropy(logits_f, flat_y)
         acc_f = float((logits_f.detach().argmax(dim=-1) == flat_y).float().mean().item())
 
@@ -141,7 +148,10 @@ class SpeakerAdversary(nn.Module):
             return loss_f, acc_f
         m_f = act_mask[has_act].unsqueeze(-1).float()
         utt_r = (rev[has_act] * m_f).sum(dim=1) / m_f.sum(dim=1).clamp_min(1.0)
-        loss_u = F.cross_entropy(self.utt_head(utt_r), sids[has_act])
+        hu = F.normalize(self.utt_head[1](self.utt_head[0](utt_r)), dim=-1)
+        wu = F.normalize(self.utt_head[2].weight, dim=-1)
+        logits_u = F.linear(hu, wu, self.utt_head[2].bias) * 16.0
+        loss_u = F.cross_entropy(logits_u, sids[has_act])
         return 0.5 * (loss_f + loss_u), acc_f
 
 

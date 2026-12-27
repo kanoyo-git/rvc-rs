@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+from itertools import zip_longest
 import json
 import math
+import random
 import time
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -17,14 +19,40 @@ from .bottleneck import InvBottleneck
 from .checkpoint import atomic_save
 from .config import AudioConfig, FinetuneConfig, ModelConfig
 from .content import MaskedHubertExtractor, normalize_content, resample_content_to_mel
-from .dataset import SingleArtistDataset
+from .dataset import PilotShardDataset, SingleArtistDataset
 from .engine import EMAHelper, cosine_warmup_lr, inject_silence_batch, set_seed
 from .losses import Nvc2SpectralLoss, energy_balanced_flow_loss
 from .mel import BigVGANMelExtractor, build_harmonic_mel_comb, extract_log_rms_86hz
 from .model import Nvc2Cfm
 from .perturb import gpu_timbre_perturb
-from .pitch import align_f0_vuv_to_mel, encode_f0_features
+from .pitch import align_f0_vuv_to_mel, apply_f0_dropout, encode_f0_features
 from .retrieval import build_index
+
+
+def build_speech_null_pool(pilot_dir: Path, audio_cfg: AudioConfig, max_clips: int = 200) -> list[dict]:
+    """Load clean RU/EN speech crops from pilot_data for CFG null-token anchoring only."""
+    pds = PilotShardDataset(pilot_dir, split="train", cfg=audio_cfg)
+    grouped: dict[str, list[int]] = {}
+    for i, r in enumerate(pds.rows):
+        cid_low = r.get("clip_id", "").lower()
+        if (
+            r.get("lang") in ("ru", "en")
+            and r.get("source") in ("balalaika_ru", "langswap_ru_v3", "hsvc_slavic", "langswap_ru", "hsvc_ears", "hsvc_v1_wavs")
+            and float(r.get("duration_s", 0.0)) >= 3.5
+            and not any(tok in cid_low for tok in ("whisper", "scream"))
+        ):
+            grouped.setdefault(r["speaker"], []).append(i)
+    picked = [idx for grp in zip_longest(*grouped.values()) for idx in grp if idx is not None][:max_clips]
+    pool: list[dict] = []
+    for idx in picked:
+        item = pds[idx]
+        if float(item["wav_44"].square().mean().item()) > 1e-5:
+            pool.append({k: item[k] for k in ("wav_44", "wav_16", "wav_16_ps", "valid_44", "valid_16", "valid_mel", "f0_100", "vuv_100")})
+    for fd in pds._shard_fds.values():
+        fd.close()
+    pds._shard_fds.clear()
+    pds._prosody.clear()
+    return pool
 
 
 def load_pretrained_for_finetune(
@@ -33,6 +61,8 @@ def load_pretrained_for_finetune(
     *,
     grad_checkpoint: bool = False,
     load_ref_cfm: bool = False,
+    artist_wav_44: np.ndarray | None = None,
+    artist_active_starts: list[int] | None = None,
 ) -> tuple[AudioConfig, ModelConfig, InvBottleneck, Nvc2Cfm, Nvc2Cfm | None, int]:
     blob = torch.load(str(pretrain_ckpt), map_location="cpu", weights_only=False)
     audio_cfg = AudioConfig.from_dict(blob["audio_cfg"])
@@ -58,16 +88,67 @@ def load_pretrained_for_finetune(
             p.requires_grad_(False)
         ref_cfm = ref_cfm.to(device=device, dtype=torch.bfloat16)
 
+    pre_sd = dict(blob["cfm"])
+    if pre_mcfg.use_timbre_perceiver:
+        ft_mcfg = replace(
+            pre_mcfg,
+            num_speakers=1,
+            use_timbre_perceiver=False,
+            use_baked_timbre_tokens=True,
+            use_timbre_xattn=True,
+            grad_checkpoint=grad_checkpoint,
+        )
+        cfm = Nvc2Cfm(ft_mcfg)
+        pre_full = Nvc2Cfm(replace(pre_mcfg, grad_checkpoint=False))
+        pre_full.load_state_dict(pre_sd, strict=True)
+        pre_full.eval().to(device)
+        filtered_sd = {
+            k: v for k, v in pre_sd.items()
+            if not k.startswith("timbre_perceiver.") and k != "null_timbre_tokens"
+        }
+        missing, unexpected = cfm.load_state_dict(filtered_sd, strict=False)
+        if missing != ["baked_timbre_tokens"] or unexpected:
+            raise RuntimeError(f"Unexpected CFM keys for perceiver pretrain: missing={missing} unexpected={unexpected}")
+        with torch.no_grad():
+            assert pre_full.timbre_perceiver is not None and pre_full.null_timbre_tokens is not None
+            null_tok = pre_full.null_timbre_tokens.detach().float().cpu()  # [1, K, D]
+            if artist_wav_44 is not None and artist_active_starts:
+                mel_ext_init = BigVGANMelExtractor(audio_cfg).to(device)
+                n_pick = min(32, len(artist_active_starts))
+                pick_idx = np.linspace(0, len(artist_active_starts) - 1, n_pick, dtype=int)
+                crops = [
+                    torch.from_numpy(artist_wav_44[artist_active_starts[i] : artist_active_starts[i] + audio_cfg.crop_samples].copy())
+                    for i in pick_idx
+                ]
+                toks_list = []
+                for b0 in range(0, len(crops), 8):
+                    w_b = torch.stack(crops[b0 : b0 + 8]).to(device)
+                    raw_m = mel_ext_init(w_b)
+                    m_norm = mel_ext_init.normalize(raw_m)
+                    m_act = raw_m.amax(dim=1) > -10.5
+                    toks_list.append(pre_full.timbre_perceiver(m_norm, ref_mask=m_act).float().cpu())
+                artist_tok = torch.cat(toks_list, dim=0).mean(dim=0, keepdim=True)  # [1, K, D]
+                del mel_ext_init
+            else:
+                artist_tok = null_tok.clone()
+            assert cfm.baked_timbre_tokens is not None
+            cfm.baked_timbre_tokens.copy_(torch.cat([artist_tok, null_tok], dim=0).to(cfm.baked_timbre_tokens.dtype))
+        del pre_full
+        return audio_cfg, ft_mcfg, bottleneck.to(device), cfm.to(device), ref_cfm, pre_mcfg.num_speakers
+
     ft_mcfg = replace(pre_mcfg, num_speakers=1, grad_checkpoint=grad_checkpoint)
     cfm = Nvc2Cfm(ft_mcfg)
-    pre_sd = dict(blob["cfm"])
     pre_spk = pre_sd.pop("spk_emb.weight")  # [pre_num_speakers + 1, D]
-    real_spk = pre_spk[: pre_mcfg.num_speakers]
-    spk_mean = real_spk.mean(dim=0, keepdim=True)
-    spk_mean = spk_mean * (real_spk.norm(dim=1).mean() / spk_mean.norm().clamp_min(1e-6))
-    null_spk = pre_spk[pre_mcfg.num_speakers : pre_mcfg.num_speakers + 1]
-    ft_spk = torch.cat([spk_mean, null_spk], dim=0)
-    cfm.load_state_dict({**pre_sd, "spk_emb.weight": ft_spk}, strict=True)
+    missing, unexpected = cfm.load_state_dict(pre_sd, strict=False)
+    if missing != ["spk_emb.weight"] or unexpected:
+        raise RuntimeError(f"Unexpected CFM keys in pretrain checkpoint: missing={missing} unexpected={unexpected}")
+    with torch.no_grad():
+        real_spk = pre_spk[: pre_mcfg.num_speakers].float()
+        h_real = cfm.spk_proj(cfm._norm_spk_vec(real_spk))
+        medoid_idx = int((h_real - h_real.mean(dim=0, keepdim=True)).norm(dim=1).argmin().item())
+        init_spk = real_spk[medoid_idx : medoid_idx + 1]
+        null_spk = pre_spk[pre_mcfg.num_speakers : pre_mcfg.num_speakers + 1].float()
+        cfm.spk_emb.weight.copy_(torch.cat([init_spk, null_spk], dim=0).to(cfm.spk_emb.weight.dtype))
     return audio_cfg, ft_mcfg, bottleneck.to(device), cfm.to(device), ref_cfm, pre_mcfg.num_speakers
 
 
@@ -88,6 +169,8 @@ def main() -> None:
     p.add_argument("--pitch-perturb", type=float, default=None)
     p.add_argument("--pitch-perturb-prob", type=float, default=None)
     p.add_argument("--degrade-prob", type=float, default=None)
+    p.add_argument("--f0-drop-prob", type=float, default=None)
+    p.add_argument("--speech-null-pilot-dir", type=Path, default=None, help="Optional pilot_data dir supplying clean RU/EN speech for sid=1 CFG null anchor")
     p.add_argument("--v3-spectral", action="store_true")
     p.add_argument("--auto-steps", action="store_true")
     p.add_argument("--no-auto-steps", action="store_true")
@@ -103,25 +186,34 @@ def main() -> None:
     pitch_lim = float(args.pitch_perturb if args.pitch_perturb is not None else (4.0 if v3_on else 0.0))
     pitch_shift_range = (-pitch_lim, pitch_lim) if pitch_lim > 0 else (0.0, 0.0)
     pitch_prob = float(args.pitch_perturb_prob if args.pitch_perturb_prob is not None else (0.15 if pitch_lim > 0 else 0.0))
-    deg_p = float(args.degrade_prob if args.degrade_prob is not None else (0.15 if v3_on else 0.0))
+    deg_p = float(args.degrade_prob if args.degrade_prob is not None else (0.35 if v3_on else 0.0))
+    f0_drop_p = float(args.f0_drop_prob if args.f0_drop_prob is not None else (0.12 if v3_on else 0.0))
     use_gc = bool(args.grad_checkpoint or v3_on)
     use_v3_spec = bool(args.v3_spectral or v3_on)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    audio_cfg, mcfg, bottleneck, cfm, ref_cfm, ref_null_id = load_pretrained_for_finetune(
-        args.pretrain, device, grad_checkpoint=use_gc, load_ref_cfm=(null_cfg_p > 0.0),
-    )
+    pre_blob_hdr = torch.load(str(args.pretrain), map_location="cpu", weights_only=False)
+    pre_audio_cfg = AudioConfig.from_dict(pre_blob_hdr["audio_cfg"])
+    del pre_blob_hdr
 
     prelim_steps = int(args.max_steps if args.max_steps is not None else 2500)
     ds = SingleArtistDataset(
         args.audio,
         args.assets_dir / "rmvpe" / "rmvpe.pt",
-        cfg=audio_cfg,
+        cfg=pre_audio_cfg,
         heldout_tail_sec=args.heldout_tail_sec,
         epoch_samples=prelim_steps * args.batch_size * args.grad_accum + 512,
         device=device,
         pitch_perturb_range=pitch_shift_range,
         pitch_perturb_prob=pitch_prob,
+    )
+    audio_cfg, mcfg, bottleneck, cfm, ref_cfm, ref_null_id = load_pretrained_for_finetune(
+        args.pretrain,
+        device,
+        grad_checkpoint=use_gc,
+        load_ref_cfm=(null_cfg_p > 0.0),
+        artist_wav_44=ds.train_wav_44,
+        artist_active_starts=ds.active_starts,
     )
     train_sec = len(ds.train_wav_44) / float(audio_cfg.sr)
     use_auto_steps = (args.auto_steps or v3_on) and (not args.no_auto_steps) and (args.max_steps is None)
@@ -161,6 +253,7 @@ def main() -> None:
         pitch_shift_range=pitch_shift_range,
         pitch_perturb_prob=pitch_prob,
         degrade_prob=deg_p,
+        f0_drop_prob=f0_drop_p,
         v3_spectral=use_v3_spec,
         l2sp_weight=l2sp_w,
         null_cfg_prob=null_cfg_p,
@@ -183,14 +276,19 @@ def main() -> None:
         f"steps={fcfg.max_steps} bs={fcfg.batch_size}x{fcfg.grad_accum} lr={fcfg.lr:.2e} spk_lr_mult={fcfg.spk_lr_mult:.1f} "
         f"spk_wd={spk_wd:.2e} exempt_spk_l2sp={bool(args.exempt_spk_l2sp)} "
         f"l2sp={fcfg.l2sp_weight:.2f} null_cfg={fcfg.null_cfg_prob:.2f} "
-        f"pitch=+/-{pitch_lim:.0f}st deg={fcfg.degrade_prob:.2f} | f0_med={target_f0_med:.2f}Hz active_rms={target_active_rms:.4f}",
+        f"pitch=+/-{pitch_lim:.0f}st deg={fcfg.degrade_prob:.2f} f0_drop={fcfg.f0_drop_prob:.2f} | f0_med={target_f0_med:.2f}Hz active_rms={target_active_rms:.4f}",
         flush=True,
     )
+    speech_null_pool: list[dict] = []
+    if args.speech_null_pilot_dir is not None and ref_cfm is not None and fcfg.null_cfg_prob > 0.0:
+        speech_null_pool = build_speech_null_pool(args.speech_null_pilot_dir, audio_cfg)
+        print(f"Speech-null CFG anchor pool: {len(speech_null_pool)} clean RU/EN clips (sid=1 only)", flush=True)
 
     loader = DataLoader(ds, batch_size=fcfg.batch_size, shuffle=True, num_workers=fcfg.num_workers, pin_memory=True, drop_last=True)
-    spk_params = [param for pname, param in cfm.named_parameters() if pname.startswith("spk_emb.")]
-    other_params = [param for pname, param in cfm.named_parameters() if not pname.startswith("spk_emb.")]
-    exempt_prefixes = ("spk_emb.", "spk_proj.", "cond_spk_film.") if args.exempt_spk_l2sp else ("spk_emb.",)
+    spk_prefixes = ("spk_emb.", "baked_timbre_tokens", "spk_to_tokens.")
+    spk_params = [param for pname, param in cfm.named_parameters() if pname.startswith(spk_prefixes)]
+    other_params = [param for pname, param in cfm.named_parameters() if not pname.startswith(spk_prefixes)]
+    exempt_prefixes = ("spk_emb.", "baked_timbre_tokens", "spk_proj.", "spk_to_tokens.", "cond_spk_film.") if args.exempt_spk_l2sp else spk_prefixes
     anchor_pairs = (
         [(param, param.detach().to(dtype=torch.bfloat16).clone()) for pname, param in cfm.named_parameters() if not pname.startswith(exempt_prefixes)]
         if fcfg.l2sp_weight > 0.0
@@ -239,6 +337,26 @@ def main() -> None:
             f0_100 = batch["f0_100"].to(device, non_blocking=True)
             vuv_100 = batch["vuv_100"].to(device, non_blocking=True)
             B = wav_44.shape[0]
+            sids = torch.zeros(B, device=device, dtype=torch.long)
+            null_mask = torch.zeros(B, device=device, dtype=torch.bool)
+            if ref_cfm is not None and fcfg.null_cfg_prob > 0.0:
+                null_mask = torch.rand(B, device=device) < fcfg.null_cfg_prob
+                if B >= 2 and bool(null_mask.all()):
+                    null_mask[0] = False
+                if bool(null_mask.any()):
+                    sids = torch.where(null_mask, torch.ones_like(sids), sids)
+                    if speech_null_pool:
+                        sp_n_mask = null_mask & (torch.rand(B, device=device) < 0.50)
+                        for b_idx in torch.nonzero(sp_n_mask, as_tuple=False).flatten().tolist():
+                            sp_item = speech_null_pool[random.randrange(len(speech_null_pool))]
+                            wav_44[b_idx] = sp_item["wav_44"].to(device, non_blocking=True)
+                            wav_16[b_idx] = sp_item["wav_16"].to(device, non_blocking=True)
+                            wav_16_ps[b_idx] = sp_item["wav_16_ps"].to(device, non_blocking=True)
+                            valid_44[b_idx] = int(sp_item["valid_44"])
+                            valid_16[b_idx] = int(sp_item["valid_16"])
+                            valid_mel[b_idx] = int(sp_item["valid_mel"])
+                            f0_100[b_idx] = sp_item["f0_100"].to(device, non_blocking=True)
+                            vuv_100[b_idx] = sp_item["vuv_100"].to(device, non_blocking=True)
 
             inject_silence_batch(wav_44, wav_16, valid_44, valid_16, valid_mel, f0_100, vuv_100, audio_cfg, fcfg.silence_prob, wav_16_ps=wav_16_ps)
 
@@ -249,8 +367,9 @@ def main() -> None:
             rms_norm = torch.where(drop_mask, torch.zeros_like(rms_norm), rms_norm)
 
             f0_86, vuv_86 = align_f0_vuv_to_mel(f0_100, vuv_100, target_T, valid_mel_frames=valid_mel, centered=True)
-            f0_feats = encode_f0_features(f0_86, vuv_86, harmonics=mcfg.f0_harmonics)
-            harm_mel = build_harmonic_mel_comb(f0_86, vuv_86, mel_ext) if mcfg.use_harm_comb else None
+            f0_in, vuv_in = apply_f0_dropout(f0_86, vuv_86, fcfg.f0_drop_prob)
+            f0_feats = encode_f0_features(f0_in, vuv_in, harmonics=mcfg.f0_harmonics)
+            harm_mel = build_harmonic_mel_comb(f0_in, vuv_in, mel_ext) if mcfg.use_harm_comb else None
 
             pert_mask = torch.rand(B, device=device) < fcfg.perturb_prob
             wav_16_src = gpu_timbre_perturb(
@@ -275,24 +394,17 @@ def main() -> None:
             x_t = (1.0 - t_view) * eps + t_view * mel_target
             u_tgt = mel_target - eps
 
-            sids = torch.zeros(B, device=device, dtype=torch.long)
-            spec_mask = mel_mask
-            if ref_cfm is not None and fcfg.null_cfg_prob > 0.0:
-                null_mask = torch.rand(B, device=device) < fcfg.null_cfg_prob
-                if B >= 2 and bool(null_mask.all()):
-                    null_mask[0] = False
-                if bool(null_mask.any()):
-                    sids = torch.where(null_mask, torch.ones_like(sids), sids)
-                    spec_mask = mel_mask & (~null_mask).unsqueeze(1)
-                    with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"):
-                        rn_idx = torch.full((int(null_mask.sum().item()),), ref_null_id, device=device, dtype=torch.long)
-                        hm_sub = harm_mel[null_mask] if harm_mel is not None else None
-                        v_ref_null = ref_cfm(
-                            x_t[null_mask], t_sample[null_mask], c_512[null_mask], f0_feats[null_mask],
-                            rms_norm[null_mask], rn_idx, harm_mel=hm_sub, mask=mel_mask[null_mask],
-                        )
-                    u_tgt = u_tgt.clone()
-                    u_tgt[null_mask] = v_ref_null.to(u_tgt.dtype)
+            spec_mask = mel_mask & (~null_mask).unsqueeze(1)
+            if ref_cfm is not None and bool(null_mask.any()):
+                with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"):
+                    rn_idx = None if ref_cfm.timbre_perceiver is not None else torch.full((int(null_mask.sum().item()),), ref_null_id, device=device, dtype=torch.long)
+                    hm_sub = harm_mel[null_mask] if harm_mel is not None else None
+                    v_ref_null = ref_cfm(
+                        x_t[null_mask], t_sample[null_mask], c_512[null_mask], f0_feats[null_mask],
+                        rms_norm[null_mask], rn_idx, harm_mel=hm_sub, mask=mel_mask[null_mask],
+                    )
+                u_tgt = u_tgt.clone()
+                u_tgt[null_mask] = v_ref_null.to(u_tgt.dtype)
 
             with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"):
                 v_pred = cfm(x_t, t_sample, c_512, f0_feats, rms_norm, sids, harm_mel=harm_mel, mask=mel_mask)

@@ -141,12 +141,88 @@ def gpu_pitch_shift(
 
 
 @torch.no_grad()
+def _active_sig_rms(x: torch.Tensor, valid_samples: torch.Tensor) -> torch.Tensor:
+    B, N = x.shape
+    s_m = (torch.arange(N, device=x.device).unsqueeze(0) < valid_samples.unsqueeze(1)).float()
+    den = valid_samples.clamp_min(1).float().unsqueeze(1)
+    return torch.sqrt((x * s_m).square().sum(dim=1, keepdim=True) / den + 1e-10)
+
+
+@torch.no_grad()
+def _apply_clip_fresh_air(
+    sig: torch.Tensor,
+    drive_range: tuple[float, float] = (2.0, 5.5),
+    boost_range: tuple[float, float] = (1.2, 2.6),
+) -> torch.Tensor:
+    K, N = sig.shape
+    dev = sig.device
+    freqs = torch.fft.rfftfreq(N, d=1.0 / 16_000.0, device=dev).view(1, -1)
+    hp = torch.sin(0.5 * math.pi * ((freqs - 2600.0) / 1000.0).clamp(0.0, 1.0))
+    hi = torch.fft.irfft(torch.fft.rfft(sig) * hp, n=N)
+    pk_hi = hi.square().mean(dim=1, keepdim=True).sqrt().clamp_min(1e-4) * 3.0
+    drive_hf = torch.empty((K, 1), device=dev).uniform_(1.8, 3.2)
+    sat_hi = torch.tanh(drive_hf * (hi / pk_hi)) * pk_hi
+    boost = torch.empty((K, 1), device=dev).uniform_(boost_range[0], boost_range[1])
+    x_air = sig + boost * (0.5 * hi + 0.5 * sat_hi)
+    pk = x_air.abs().amax(dim=1, keepdim=True).clamp_min(1e-5)
+    drive = torch.empty((K, 1), device=dev).uniform_(drive_range[0], drive_range[1])
+    norm_x = drive * (x_air / pk)
+    return (0.70 * norm_x.clamp(-1.0, 1.0) + 0.30 * torch.tanh(norm_x)) * pk
+
+
+@torch.no_grad()
+def _apply_micro_double(
+    sig: torch.Tensor,
+    gain_range: tuple[float, float] = (0.45, 0.80),
+    min_delay: int = 192,
+    max_delay: int = 416,
+) -> torch.Tensor:
+    K, N = sig.shape
+    dev = sig.device
+    out_d = sig.clone()
+    t = torch.arange(N, device=dev, dtype=torch.float32) / 16_000.0
+    for r in range(K):
+        d = int(torch.randint(min_delay, max_delay + 1, (1,), device=dev).item())
+        if d < N:
+            g = float(torch.empty((1,), device=dev).uniform_(gain_range[0], gain_range[1]).item())
+            f_lfo = float(torch.empty((1,), device=dev).uniform_(0.8, 2.2).item())
+            mod = g * (1.0 + 0.08 * torch.sin(2.0 * math.pi * f_lfo * t[d:]))
+            out_d[r, d:] = out_d[r, d:] + sig[r, :-d] * mod
+    return out_d
+
+
+@torch.no_grad()
+def _apply_slapback(
+    sig: torch.Tensor,
+    g1: float = 0.35,
+    g2: float = 0.18,
+    min_d1: int = 1920,
+    max_d1: int = 3360,
+) -> torch.Tensor:
+    K, N = sig.shape
+    dev = sig.device
+    freqs = torch.fft.rfftfreq(N, d=1.0 / 16_000.0, device=dev).view(1, -1)
+    lp = torch.sin(0.5 * math.pi * ((4800.0 - freqs) / 900.0).clamp(0.0, 1.0))
+    x_lp = torch.fft.irfft(torch.fft.rfft(sig) * lp, n=N)
+    out_s = sig.clone()
+    for r in range(K):
+        d1 = int(torch.randint(min_d1, max_d1 + 1, (1,), device=dev).item())
+        if d1 < N:
+            out_s[r, d1:] = out_s[r, d1:] + g1 * x_lp[r, :-d1]
+        d2 = 2 * d1
+        if d2 < N:
+            out_s[r, d2:] = out_s[r, d2:] + g2 * x_lp[r, :-d2]
+    return out_s
+
+
+@torch.no_grad()
 def gpu_acoustic_degrade(
     wav_16k: torch.Tensor,
     valid_samples_16k: torch.Tensor | None = None,
     apply_mask: torch.Tensor | None = None,
+    kinds: torch.Tensor | None = None,
 ) -> torch.Tensor:
-    """Apply randomized bandlimit / reverb / noise bleed / soft-clipping to encoder input only."""
+    """Apply 8 randomized acoustic/UVR/digicore degradations to encoder input only."""
     B, N = wav_16k.shape
     device = wav_16k.device
     if valid_samples_16k is None:
@@ -158,9 +234,12 @@ def gpu_acoustic_degrade(
 
     x = wav_16k.float()
     out = x.clone()
-    kinds = torch.randint(0, 4, (B,), device=device)
+    if kinds is None:
+        kinds = torch.randint(0, 8, (B,), device=device)
+    else:
+        kinds = kinds.to(device=device, dtype=torch.long)
 
-    # 0: Bandlimit / narrowband stem simulation (2600..6200 Hz lowpass + 80..300 Hz highpass)
+    # 0: Bandlimit / narrowband stem simulation (2600..6200 Hz lowpass + 80..320 Hz highpass)
     m0 = apply_mask & (kinds == 0)
     if bool(m0.any()):
         idx0 = torch.nonzero(m0, as_tuple=False).flatten()
@@ -181,7 +260,7 @@ def gpu_acoustic_degrade(
         x1 = x[idx1]
         K = x1.shape[0]
         ir_len = min(N, 6400)
-        pre = 96
+        pre = min(96, max(1, ir_len - 1))
         t_ir = torch.arange(max(1, ir_len - pre), device=device, dtype=torch.float32).view(1, -1) / 16_000.0
         rt60 = torch.empty((K, 1), device=device).uniform_(0.20, 0.65)
         wet = torch.empty((K, 1), device=device).uniform_(0.15, 0.35)
@@ -189,7 +268,9 @@ def gpu_acoustic_degrade(
         tail = tail / torch.sqrt(tail.square().sum(dim=1, keepdim=True) + 1e-12) * wet
         ir = torch.zeros((K, N), device=device)
         ir[:, 0] = 1.0
-        ir[:, pre : pre + tail.shape[1]] = tail
+        use_tail = min(tail.shape[1], max(0, N - pre))
+        if use_tail > 0:
+            ir[:, pre : pre + use_tail] = tail[:, :use_tail]
         out[idx1] = torch.fft.irfft(torch.fft.rfft(x1) * torch.fft.rfft(ir), n=N)
 
     # 2: Noise bleed (1/f^p pink-to-white noise, SNR 10..26 dB)
@@ -198,9 +279,7 @@ def gpu_acoustic_degrade(
         idx2 = torch.nonzero(m2, as_tuple=False).flatten()
         x2 = x[idx2]
         K = x2.shape[0]
-        s_m = (torch.arange(N, device=device).unsqueeze(0) < valid_samples_16k[idx2].unsqueeze(1)).float()
-        den = valid_samples_16k[idx2].clamp_min(1).float().unsqueeze(1)
-        rms_sig = torch.sqrt((x2 * s_m).square().sum(dim=1, keepdim=True) / den + 1e-10)
+        rms_sig = _active_sig_rms(x2, valid_samples_16k[idx2])
         freqs = torch.fft.rfftfreq(N, d=1.0 / 16_000.0, device=device).clamp_min(40.0).view(1, -1)
         slope = torch.empty((K, 1), device=device).uniform_(0.0, 0.55)
         white = torch.randn((K, N), device=device)
@@ -210,17 +289,101 @@ def gpu_acoustic_degrade(
         noise_amp = rms_sig * (10.0 ** (-snr_db / 20.0))
         out[idx2] = x2 + colored * noise_amp
 
-    # 3: Soft clipping / hot limiter distortion
+    # 3: Hard-clip / DR1 + Fresh Air HF saturation
     m3 = apply_mask & (kinds == 3)
     if bool(m3.any()):
         idx3 = torch.nonzero(m3, as_tuple=False).flatten()
-        x3 = x[idx3]
-        pk = x3.abs().amax(dim=1, keepdim=True).clamp_min(1e-5)
-        drive = torch.empty((len(idx3), 1), device=device).uniform_(1.6, 3.2)
-        out[idx3] = torch.tanh(drive * (x3 / pk)) / torch.tanh(drive) * pk
+        out[idx3] = _apply_clip_fresh_air(x[idx3], drive_range=(2.0, 5.5), boost_range=(1.2, 2.6))
+
+    # 4: Micro-double / LFO comb (12..26 ms)
+    m4 = apply_mask & (kinds == 4)
+    if bool(m4.any()):
+        idx4 = torch.nonzero(m4, as_tuple=False).flatten()
+        out[idx4] = _apply_micro_double(x[idx4], gain_range=(0.45, 0.80), min_delay=192, max_delay=416)
+
+    # 5: Slapback H-Delay (LP ~4.5 kHz, 120..210 ms + 2*d1)
+    m5 = apply_mask & (kinds == 5)
+    if bool(m5.any()):
+        idx5 = torch.nonzero(m5, as_tuple=False).flatten()
+        out[idx5] = _apply_slapback(x[idx5], g1=0.35, g2=0.18, min_d1=1920, max_d1=3360)
+
+    # 6: UVR spectral-notch holes (2..4 notches 400..4500 Hz) + sub-808 bleed (55..85 Hz)
+    m6 = apply_mask & (kinds == 6)
+    if bool(m6.any()):
+        idx6 = torch.nonzero(m6, as_tuple=False).flatten()
+        x6 = x[idx6]
+        K = x6.shape[0]
+        freqs = torch.fft.rfftfreq(N, d=1.0 / 16_000.0, device=device).view(1, -1)
+        n_notches = torch.randint(2, 5, (K, 1), device=device)
+        filt = torch.ones((K, freqs.shape[1]), device=device)
+        for slot in range(4):
+            act_slot = (n_notches > slot).float()
+            fc = torch.empty((K, 1), device=device).uniform_(400.0, 4500.0)
+            hw = torch.empty((K, 1), device=device).uniform_(75.0, 200.0)
+            depth_db = torch.empty((K, 1), device=device).uniform_(12.0, 24.0)
+            att = 10.0 ** (-depth_db / 20.0)
+            g_win = torch.exp(-0.5 * ((freqs - fc) / hw).square())
+            filt = filt * (1.0 - act_slot * (1.0 - att) * g_win)
+        y_notch = torch.fft.irfft(torch.fft.rfft(x6) * filt, n=N)
+        rms_sig = _active_sig_rms(x6, valid_samples_16k[idx6])
+        f_sub = torch.empty((K, 1), device=device).uniform_(55.0, 85.0)
+        ph_sub = torch.empty((K, 1), device=device).uniform_(0.0, 2.0 * math.pi)
+        t = (torch.arange(N, device=device, dtype=torch.float32) / 16_000.0).view(1, N)
+        sub = torch.sin(2.0 * math.pi * f_sub * t + ph_sub) * math.sqrt(2.0)
+        snr_db = torch.empty((K, 1), device=device).uniform_(12.0, 22.0)
+        out[idx6] = y_notch + sub * (rms_sig * (10.0 ** (-snr_db / 20.0)))
+
+    # 7: Digicore combo (micro-double + slapback + hard-clip/HF saturation)
+    m7 = apply_mask & (kinds == 7)
+    if bool(m7.any()):
+        idx7 = torch.nonzero(m7, as_tuple=False).flatten()
+        y7 = _apply_micro_double(x[idx7], gain_range=(0.35, 0.55), min_delay=224, max_delay=368)
+        y7 = _apply_slapback(y7, g1=0.25, g2=0.12, min_d1=2080, max_d1=3040)
+        out[idx7] = _apply_clip_fresh_air(y7, drive_range=(1.8, 3.2), boost_range=(0.8, 1.8))
 
     out = _match_rms_and_mask(out, x, valid_samples_16k)
     return torch.where(apply_mask.view(B, 1), out, wav_16k)
+
+
+@torch.no_grad()
+def _log_mag_envelope(log_mag: torch.Tensor, rad: int = 10, sigma: float = 3.5) -> torch.Tensor:
+    B, F_bins, _ = log_mag.shape
+    device = log_mag.device
+    kx = torch.arange(-rad, rad + 1, device=device, dtype=torch.float32)
+    gauss = torch.exp(-0.5 * (kx / sigma).square())
+    gauss = (gauss / gauss.sum()).view(1, 1, -1)
+    bt = log_mag.permute(0, 2, 1).reshape(-1, 1, F_bins)
+    return F.conv1d(F.pad(bt, (rad, rad), mode="reflect"), gauss).view(B, -1, F_bins).permute(0, 2, 1)
+
+
+@torch.no_grad()
+def gpu_formant_preserving_pitch_shift(
+    wav_16k: torch.Tensor,
+    semitones: torch.Tensor,
+    valid_samples_16k: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """Time-preserving GPU pitch shift restoring original smooth spectral envelope (formants)."""
+    B, N = wav_16k.shape
+    device = wav_16k.device
+    if valid_samples_16k is None:
+        valid_samples_16k = torch.full((B,), N, device=device, dtype=torch.long)
+    x_orig = wav_16k.float()
+    shifts = semitones.to(device=device, dtype=torch.float32)
+    active = shifts.abs() >= 0.15
+    if not bool(active.any()) or N <= 640:
+        return x_orig.clone()
+
+    shifted = gpu_pitch_shift(x_orig, shifts, valid_samples_16k)
+    n_fft, hop = 512, 128
+    win = torch.hann_window(n_fft, device=device)
+    stft_orig = torch.stft(x_orig, n_fft=n_fft, hop_length=hop, win_length=n_fft, window=win, center=True, return_complex=True)
+    stft_shift = torch.stft(shifted, n_fft=n_fft, hop_length=hop, win_length=n_fft, window=win, center=True, return_complex=True)
+    env_orig = _log_mag_envelope(torch.log(stft_orig.abs().clamp_min(1e-6)), rad=10, sigma=3.5)
+    env_shift = _log_mag_envelope(torch.log(stft_shift.abs().clamp_min(1e-6)), rad=10, sigma=3.5)
+    gain = (env_orig - env_shift).clamp(-1.8, 1.8).exp()
+    out = torch.istft(stft_shift * gain, n_fft=n_fft, hop_length=hop, win_length=n_fft, window=win, center=True, length=N)
+    scaled = _match_rms_and_mask(out, x_orig, valid_samples_16k)
+    return torch.where(active.view(B, 1), scaled, x_orig)
 
 
 @torch.no_grad()
@@ -231,6 +394,7 @@ def gpu_timbre_perturb(
     warp_range: tuple[float, float] = (0.78, 1.28),
     eq_db_range: float = 7.0,
     pitch_shift_range: tuple[float, float] = (0.0, 0.0),
+    pitch_shift_prob: float = 0.55,
     degrade_prob: float = 0.0,
 ) -> torch.Tensor:
     """Apply optional pitch shift, formant-envelope warp, smooth 6-knot log-EQ, and acoustic degradations."""
@@ -245,24 +409,17 @@ def gpu_timbre_perturb(
     p_apply = torch.zeros(B, device=device, dtype=torch.bool)
     shifts = torch.zeros((B,), device=device, dtype=torch.float32)
     if bool(apply_mask.any()):
-        if abs(pitch_shift_range[1] - pitch_shift_range[0]) > 1e-3:
-            p_apply = apply_mask & (torch.rand(B, device=device) < 0.55)
+        if abs(pitch_shift_range[1] - pitch_shift_range[0]) > 1e-3 and pitch_shift_prob > 0.0:
+            p_apply = apply_mask & (torch.rand(B, device=device) < float(pitch_shift_prob))
             shifts = torch.empty((B,), device=device).uniform_(pitch_shift_range[0], pitch_shift_range[1])
             shifts = torch.where(p_apply, shifts, torch.zeros_like(shifts))
-            x_base = gpu_pitch_shift(x_base, shifts, valid_samples_16k)
+            x_base = gpu_formant_preserving_pitch_shift(x_base, shifts, valid_samples_16k)
 
         n_fft, hop = 512, 128
         win = torch.hann_window(n_fft, device=device)
         stft = torch.stft(x_base, n_fft=n_fft, hop_length=hop, win_length=n_fft, window=win, center=True, return_complex=True)
         F_bins = stft.shape[1]
-        log_mag = torch.log(stft.abs().clamp_min(1e-6))
-
-        rad = 10
-        kx = torch.arange(-rad, rad + 1, device=device, dtype=torch.float32)
-        gauss = torch.exp(-0.5 * (kx / 3.5).square())
-        gauss = (gauss / gauss.sum()).view(1, 1, -1)
-        bt = log_mag.permute(0, 2, 1).reshape(-1, 1, F_bins)
-        env = F.conv1d(F.pad(bt, (rad, rad), mode="reflect"), gauss).view(B, -1, F_bins).permute(0, 2, 1)
+        env = _log_mag_envelope(torch.log(stft.abs().clamp_min(1e-6)), rad=10, sigma=3.5)
 
         alpha = torch.empty((B, 1), device=device).uniform_(warp_range[0], warp_range[1])
         f_idx = (torch.arange(F_bins, device=device, dtype=torch.float32)[None, :] / alpha).clamp(0.0, float(F_bins - 1))

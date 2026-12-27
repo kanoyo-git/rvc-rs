@@ -80,7 +80,7 @@ impl PcNsfHifiganGenerator {
         })
     }
 
-    fn fastsinegen(&self, f0: &Tensor) -> Result<Tensor> {
+    fn fastsinegen(&self, f0: &Tensor, phase_init: f64) -> Result<Tensor> {
         let dev = f0.device();
         let b = f0.size()[0];
         let t = f0.size()[1];
@@ -97,15 +97,25 @@ impl PcNsfHifiganGenerator {
         let last_rad = rad.f_select(-1, self.upp - 1)?.f_unsqueeze(-1)?;
         let rad2 = (last_rad + 0.5).f_fmod(1.0)? - 0.5;
         let rad_acc = rad2.f_cumsum(1, Kind::Float)?.f_fmod(1.0)?;
-        let prev = rad_acc
-            .f_narrow(1, 0, t - 1)?
-            .f_constant_pad_nd([0, 0, 1, 0])?;
-        rad = &rad + prev;
+        if t > 1 {
+            let prev = rad_acc
+                .f_narrow(1, 0, t - 1)?
+                .f_constant_pad_nd([0, 0, 1, 0])?;
+            rad = &rad + prev;
+        }
+        if phase_init.abs() > 0.0 {
+            rad = rad.f_add_scalar(phase_init)?;
+        }
         let rad = rad.f_reshape([b, 1, -1])?;
         Ok((rad * (2.0 * std::f64::consts::PI)).f_sin()?)
     }
 
-    fn m_source(&self, f0: &Tensor) -> Result<Tensor> {
+    fn m_source(
+        &self,
+        f0: &Tensor,
+        phase_init: f64,
+        rand_ini_opt: Option<&Tensor>,
+    ) -> Result<Tensor> {
         let dev = f0.device();
         let f0_col = f0.f_to_kind(Kind::Float)?.f_unsqueeze(-1)?;
         let (b, t, _) = f0_col.size3()?;
@@ -118,13 +128,25 @@ impl PcNsfHifiganGenerator {
         let last_rad = rad.f_select(-1, self.upp - 1)?.f_unsqueeze(-1)?;
         let rad2 = (last_rad + 0.5).f_fmod(1.0)? - 0.5;
         let rad_acc = rad2.f_cumsum(1, Kind::Float)?.f_fmod(1.0)?;
-        let prev = rad_acc
-            .f_narrow(1, 0, t - 1)?
-            .f_constant_pad_nd([0, 0, 1, 0])?;
-        rad = (rad + prev).f_reshape([b, -1, 1])?;
+        if t > 1 {
+            let prev = rad_acc
+                .f_narrow(1, 0, t - 1)?
+                .f_constant_pad_nd([0, 0, 1, 0])?;
+            rad = &rad + prev;
+        }
+        if phase_init.abs() > 0.0 {
+            rad = rad.f_add_scalar(phase_init)?;
+        }
+        rad = rad.f_reshape([b, -1, 1])?;
         let harm = (Tensor::f_arange(dim, (Kind::Float, dev))? + 1.0).f_view([1, 1, dim])?;
-        let rand_ini = Tensor::f_rand([1, 1, dim], (Kind::Float, dev))?;
-        let _ = rand_ini.f_narrow(2, 0, 1)?.zero_();
+        let rand_ini = match rand_ini_opt {
+            Some(r) => r.f_to_device(dev)?.f_to_kind(Kind::Float)?,
+            None => {
+                let r = Tensor::f_rand([1, 1, dim], (Kind::Float, dev))?;
+                let _ = r.f_narrow(2, 0, 1)?.zero_();
+                r
+            }
+        };
         let rad = rad * harm + rand_ini;
         let sine_waves = (rad * (2.0 * std::f64::consts::PI)).f_sin()? * sine_amp;
 
@@ -176,12 +198,22 @@ impl PcNsfHifiganGenerator {
     }
 
     pub fn forward(&self, mel: &Tensor, f0: &Tensor) -> Result<Tensor> {
+        self.forward_with_phase(mel, f0, 0.0, None)
+    }
+
+    pub fn forward_with_phase(
+        &self,
+        mel: &Tensor,
+        f0: &Tensor,
+        phase_init: f64,
+        rand_ini: Option<&Tensor>,
+    ) -> Result<Tensor> {
         let mel = mel.f_to_device(self.device)?.f_to_kind(Kind::Float)?;
         let f0 = f0.f_to_device(self.device)?.f_to_kind(Kind::Float)?;
         let har_source = if self.cfg.mini_nsf {
-            self.fastsinegen(&f0)?
+            self.fastsinegen(&f0, phase_init)?
         } else {
-            self.m_source(&f0)?
+            self.m_source(&f0, phase_init, rand_ini)?
         };
         let mut x = self.weights.conv(&mel, "conv_pre", 1, 3, 1, 1)?;
         if self.cfg.noise_sigma > 0.0 {
@@ -232,10 +264,20 @@ impl PcNsfHifiganGenerator {
     pub fn device(&self) -> Device {
         self.device
     }
+
+    pub fn is_mini_nsf(&self) -> bool {
+        self.cfg.mini_nsf
+    }
 }
 
-/// Log2-interpolate unvoiced gaps when voiced frames exist; preserve all-zero pure silence.
-pub fn interp_f0_uv(f0: &[f32]) -> Vec<f32> {
+pub const DEFAULT_MAX_UV_INTERP_FRAMES: i32 = 0;
+
+/// Log2-interpolate unvoiced F0 gaps; `0` leaves raw 0.0, `>0` fills interior gaps `<= N` frames, `<0` fills all.
+pub fn interp_f0_uv(f0: &[f32], max_uv_interp_frames: Option<i32>) -> Vec<f32> {
+    let max_gap = max_uv_interp_frames.unwrap_or(DEFAULT_MAX_UV_INTERP_FRAMES);
+    if max_gap == 0 {
+        return f0.iter().map(|&hz| if hz > 0.0 { hz } else { 0.0 }).collect();
+    }
     let voiced_indices: Vec<usize> = f0
         .iter()
         .enumerate()
@@ -245,24 +287,42 @@ pub fn interp_f0_uv(f0: &[f32]) -> Vec<f32> {
         return f0.to_vec();
     }
     let mut out = f0.to_vec();
-    let first = voiced_indices[0];
-    let first_val = out[first];
-    out[..first].fill(first_val);
+    if max_gap < 0 {
+        let first = voiced_indices[0];
+        let first_val = out[first];
+        out[..first].fill(first_val);
+        for pair in voiced_indices.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            if b > a + 1 {
+                let la = out[a].log2();
+                let lb = out[b].log2();
+                let span = (b - a) as f32;
+                for (offset, slot) in out[(a + 1)..b].iter_mut().enumerate() {
+                    let frac = (offset + 1) as f32 / span;
+                    *slot = (la + (lb - la) * frac).exp2();
+                }
+            }
+        }
+        let last = *voiced_indices.last().unwrap();
+        let last_val = out[last];
+        out[last + 1..].fill(last_val);
+        return out;
+    }
+
+    let max_gap_u = max_gap as usize;
     for pair in voiced_indices.windows(2) {
         let (a, b) = (pair[0], pair[1]);
-        if b > a + 1 {
+        let gap = b - a - 1;
+        if gap > 0 && gap <= max_gap_u {
             let la = out[a].log2();
             let lb = out[b].log2();
-            let span = (b - a) as f32;
+            let span = (gap + 1) as f32;
             for (offset, slot) in out[(a + 1)..b].iter_mut().enumerate() {
                 let frac = (offset + 1) as f32 / span;
                 *slot = (la + (lb - la) * frac).exp2();
             }
         }
     }
-    let last = *voiced_indices.last().unwrap();
-    let last_val = out[last];
-    out[last + 1..].fill(last_val);
     out
 }
 
@@ -275,7 +335,35 @@ pub struct DecodeWindow {
     pub xfade_ms: f64,
 }
 
-/// Decode long `[128, T]` log-mel + `[T]` 86 Hz F0 with symmetric context padding and 15 ms crossfade.
+fn compute_phase_prefix(
+    f0_interp: &Tensor,
+    source_sr: f64,
+    upp: i64,
+    mini_nsf: bool,
+) -> Result<Vec<f64>> {
+    let f0_64 = f0_interp.f_reshape([-1])?.f_to_kind(Kind::Double)?;
+    let t_all = f0_64.size()[0];
+    if t_all <= 1 {
+        return Ok(vec![0.0; t_all as usize]);
+    }
+    let s0 = &f0_64 / source_sr;
+    let last_rad = if mini_nsf {
+        let ds0 = (s0.f_narrow(0, 1, t_all - 1)? - s0.f_narrow(0, 0, t_all - 1)?)
+            .f_constant_pad_nd([0, 1])?;
+        s0 * upp as f64 + ds0 * (0.5 * (upp - 1) as f64)
+    } else {
+        s0 * upp as f64
+    };
+    let rad2 = (last_rad + 0.5).f_fmod(1.0)? - 0.5;
+    let rad_acc = rad2.f_cumsum(0, Kind::Double)?.f_fmod(1.0)?;
+    let prefix = rad_acc
+        .f_narrow(0, 0, t_all - 1)?
+        .f_constant_pad_nd([1, 0])?
+        .f_to_device(Device::Cpu)?;
+    Ok(Vec::<f64>::try_from(prefix)?)
+}
+
+/// Decode long `[128, T]` log-mel + `[T]` 86 Hz F0 with symmetric context padding, phase continuity, and 15 ms crossfade.
 pub fn decode_context_trim(
     vocoder: &PcNsfHifiganGenerator,
     mel_full: &Tensor,
@@ -297,8 +385,22 @@ pub fn decode_context_trim(
             .f_to_device(Device::Cpu)?,
     )?;
     f0_vec.resize(t_all, 0.0);
-    let f0_interp = Tensor::f_from_slice(&interp_f0_uv(&f0_vec))?
+    let f0_interp = Tensor::f_from_slice(&interp_f0_uv(&f0_vec, None))?
         .f_to_device(mel_full.device())?;
+
+    let phase_prefix = compute_phase_prefix(
+        &f0_interp,
+        vocoder.source_sr,
+        vocoder.upp,
+        vocoder.is_mini_nsf(),
+    )?;
+    let rand_ini = if !vocoder.is_mini_nsf() {
+        let r = Tensor::f_rand([1, 1, 9], (Kind::Float, mel_full.device()))?;
+        let _ = r.f_narrow(2, 0, 1)?.zero_();
+        Some(r)
+    } else {
+        None
+    };
 
     let hop_u = hop_size as usize;
     let core_f = ((core_sec * f64::from(sr)) / hop_u as f64).round() as usize;
@@ -323,7 +425,12 @@ pub fn decode_context_trim(
             .f_unsqueeze(0)?;
         let seg_wav = Vec::<f32>::try_from(
             vocoder
-                .forward(&seg_mel, &seg_f0)?
+                .forward_with_phase(
+                    &seg_mel,
+                    &seg_f0,
+                    phase_prefix[in_start],
+                    rand_ini.as_ref(),
+                )?
                 .f_view([-1])?
                 .f_to_device(Device::Cpu)?,
         )?;

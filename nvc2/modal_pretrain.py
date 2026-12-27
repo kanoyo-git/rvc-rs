@@ -221,8 +221,8 @@ def _build_full_index(dataset_root: Path, out_dir: Path) -> dict:
 @app.function(
     image=image,
     gpu="H100",
-    cpu=12,
-    memory=65536,
+    cpu=8,
+    memory=32768,
     ephemeral_disk=524288,
     timeout=36000,
     volumes={"/vol": vol},
@@ -236,7 +236,7 @@ def run_pretrain(
     warmup_steps: int = 1200,
     val_every: int = 5000,
     save_every: int = 10000,
-    num_workers: int = 12,
+    num_workers: int = 8,
     out_subdir: str = "runs/nvc3_v3b_789h",
     model_dim: int = 640,
     dit_layers: int = 10,
@@ -251,6 +251,15 @@ def run_pretrain(
     dataset_only_44k: bool = False,
     init_from: str = "",
     freeze_bottleneck: bool = False,
+    encoder: str = "contentvec",
+    encoder_layer: int = 7,
+    do_normalize: str = "auto",
+    content_norm: str = "frame_ln",
+    degrade_prob: float = -1.0,
+    f0_drop_prob: float = 0.0,
+    pitch_perturb: float = -1.0,
+    pitch_perturb_prob: float = -1.0,
+    stop_step: int = 0,
 ) -> None:
     import torch
     from nvc2.train import main as train_main
@@ -292,6 +301,10 @@ def run_pretrain(
         "--dit-layers", str(dit_layers),
         "--num-heads", str(num_heads),
         "--ffn-hidden", str(ffn_hidden),
+        "--encoder", encoder,
+        "--encoder-layer", str(encoder_layer),
+        "--do-normalize", do_normalize,
+        "--content-norm", content_norm,
         "--monitor",
     ]
     if v3:
@@ -304,6 +317,16 @@ def run_pretrain(
         argv.extend(["--spectral-mode", spectral_mode])
     if sampler:
         argv.extend(["--sampler", sampler])
+    if degrade_prob >= 0.0:
+        argv.extend(["--degrade-prob", str(degrade_prob)])
+    if f0_drop_prob > 0.0:
+        argv.extend(["--f0-drop-prob", str(f0_drop_prob)])
+    if pitch_perturb >= 0.0:
+        argv.extend(["--pitch-perturb", str(pitch_perturb)])
+    if pitch_perturb_prob >= 0.0:
+        argv.extend(["--pitch-perturb-prob", str(pitch_perturb_prob)])
+    if stop_step > 0:
+        argv.extend(["--stop-step", str(stop_step)])
     if freeze_bottleneck:
         argv.append("--freeze-bottleneck")
     resume_ckpt = out_dir / "training.pt"
@@ -329,7 +352,7 @@ def entrypoint(
     warmup_steps: int = 1200,
     val_every: int = 5000,
     save_every: int = 10000,
-    num_workers: int = 12,
+    num_workers: int = 8,
     out_subdir: str = "runs/nvc3_v3b_789h",
     model_dim: int = 640,
     dit_layers: int = 10,
@@ -344,6 +367,15 @@ def entrypoint(
     dataset_only_44k: bool = False,
     init_from: str = "",
     freeze_bottleneck: bool = False,
+    encoder: str = "contentvec",
+    encoder_layer: int = 7,
+    do_normalize: str = "auto",
+    content_norm: str = "frame_ln",
+    degrade_prob: float = -1.0,
+    f0_drop_prob: float = 0.0,
+    pitch_perturb: float = -1.0,
+    pitch_perturb_prob: float = -1.0,
+    stop_step: int = 0,
 ) -> None:
     run_pretrain.remote(
         max_steps=max_steps,
@@ -369,4 +401,13 @@ def entrypoint(
         dataset_only_44k=dataset_only_44k,
         init_from=init_from,
         freeze_bottleneck=freeze_bottleneck,
+        encoder=encoder,
+        encoder_layer=encoder_layer,
+        do_normalize=do_normalize,
+        content_norm=content_norm,
+        degrade_prob=degrade_prob,
+        f0_drop_prob=f0_drop_prob,
+        pitch_perturb=pitch_perturb,
+        pitch_perturb_prob=pitch_perturb_prob,
+        stop_step=stop_step,
     )

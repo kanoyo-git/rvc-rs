@@ -1,6 +1,6 @@
 # NVC Studio
 
-Нативная реализация **NVC v2** (конвертация голоса, послойные каверы, дообучение без дискриминатора) и **PyMSS** (разделение аудио на дорожки) на Rust и LibTorch, без Python в рантайме.
+Нативная реализация **NVC v2 / v3** (конвертация голоса, послойные каверы, дообучение без дискриминатора) и **PyMSS** (разделение аудио на дорожки) на Rust и LibTorch, без Python в рантайме.
 
 [Открыть в Colab](https://colab.research.google.com/github/kanoyo-git/rvc-rs/blob/main/NVC-Studio.ru.ipynb) · [English notebook](https://colab.research.google.com/github/kanoyo-git/rvc-rs/blob/main/NVC-Studio.ipynb) · [Релизы](https://github.com/kanoyo-git/rvc-rs/releases)
 
@@ -10,8 +10,8 @@
 - **Конвертация голоса (`nvc infer`)**: перенос вокала и речи моделями NVC v2 (flow-matching CFM + NSF-HiFiGAN 44.1 кГц) со встроенным индексом тембра (`--index-rate`), выбором солвера ODE (`midpoint`, `euler`, `heun`) и шагов (по умолчанию 12, `--nvc2-steps`), pretrain CFG (`--nvc2-cfg`) и автоподстройкой регистра (`--auto-register`).
 - **Каверы (`nvc cover`)**: послойное разделение песни через PyMSS на минус, основной голос, бэки и реверб, независимая конвертация сухих дорожек через NVC v2 и обратное сведение. Включает кеширование промежуточных дорожек в `TEMP/cover-cache` (отключается флагом `--use-cache false`).
 - **Разделение аудио (`nvc separate`, `nvc pymss`)**: пресеты BS-RoFormer и Mel-Band-RoFormer (вокал/инструментал, основной голос/бэки, снятие реверба) и прямой доступ к каталогу PyMSS.
-- **Дообучение NVC v2 (`nvc train` / `nvc finetune-nvc2`)**: дообучение одного диктора от базового претрейна **NVC V2** (`nvc_v2.pt`, по умолчанию) или **NVC V2.5** (`nvc_v2_5.pt`) без дискриминатора, укладывается в 8 ГБ VRAM. Поддерживает автоподбор шагов (`--auto-steps`), регуляризацию L2-SP (`--l2sp-weight`), аугментации высоты/деградации и дистилляцию null-CFG (`--null-cfg-prob`), а также встраивает индекс диктора прямо в итоговый чекпойнт.
-- **Импорт по ссылке и загрузка весов по требованию**: загрузка голосов и претрейнов NVC v2 из `.pt`/`.pth`/`.zip` и публичных ссылок (Google Диск, MEGA, Яндекс Диск, MediaFire, Hugging Face). Базовые претрейны NVC v2 (`https://huggingface.co/kanoyo/NVC-Pretrained`), вокодер 44.1 кГц, ContentVec, RMVPE, FCPE и веса PyMSS скачиваются автоматически с проверкой SHA-256 при первом запуске задачи.
+- **Дообучение NVC v2 / v3 (`nvc train` / `nvc finetune-nvc2`)**: дообучение одного диктора от базового претрейна **NVC V3** (`nvc_v3.pt`, `mHuBERT-147@L9 + TimbrePerceiver + bn=96`, по умолчанию), **NVC V2.5** (`nvc_v2_5.pt`) или **NVC V2** (`nvc_v2.pt`) без дискриминатора, укладывается в 8 ГБ VRAM. Поддерживает автоподбор шагов (`--auto-steps`), регуляризацию L2-SP (`--l2sp-weight`), аугментации высоты/деградации и дистилляцию null-CFG (`--null-cfg-prob`), а также встраивает индекс диктора прямо в итоговый чекпойнт.
+- **Импорт по ссылке и загрузка весов по требованию**: загрузка голосов и претрейнов NVC из `.pt`/`.pth`/`.zip` и публичных ссылок (Google Диск, MEGA, Яндекс Диск, MediaFire, Hugging Face). Базовые претрейны (**NVC V3**, **NVC V2.5**, **NVC V2**), вокодер PC-NSF-HiFiGAN 44.1 кГц, mHuBERT-147, ContentVec, RMVPE, FCPE и веса PyMSS скачиваются автоматически с проверкой SHA-256 при первом запуске задачи.
 
 ## Сборка
 
@@ -37,13 +37,13 @@ nvc pymss list
 nvc model-info assets/weights/voice.pt
 ```
 
-Дообучение NVC v2 (`nvc_v2.pt` и `nvc_v2_5.pt` при отсутствии скачиваются автоматически с Hugging Face):
+Дообучение NVC v3 (`nvc_v3.pt`, `nvc_v2_5.pt` и `nvc_v2.pt` при отсутствии скачиваются автоматически):
 
 ```bash
 nvc train \
-  --pretrain assets/pretrained_nvc2/nvc_v2.pt \
+  --pretrain assets/pretrained_nvc2/nvc_v3.pt \
   --input datasets/artist/ \
-  --name artist_nvc2 \
+  --name artist_nvc3 \
   --auto-steps
 ```
 
@@ -57,17 +57,18 @@ nvc train \
 
 | Компонент | Назначение |
 | --- | --- |
-| `assets/weights/*.pt` | Голосовые модели NVC v2 (со встроенным индексом) |
-| `assets/pretrained_nvc2/nvc_v2.pt` | Базовый претрейн **NVC V2** (440 ч, по умолчанию) |
-| `assets/pretrained_nvc2/nvc_v2_5.pt` | Базовый претрейн **NVC V2.5** (440 ч, альтернативный) |
-| `assets/vocoders/nsf_hifigan_2024/` | Вокодер NSF-HiFiGAN 44.1 кГц (автозагрузка с Hugging Face) |
-| ContentVec (`assets/contentvec/`) | Извлечение содержания при инференсе и дообучении |
+| `assets/weights/*.pt` | Голосовые модели NVC v2 / v3 (со встроенным индексом) |
+| `assets/pretrained_nvc2/nvc_v3.pt` | Базовый претрейн **NVC V3** (`mHuBERT-147 + TimbrePerceiver`, 444 ч, по умолчанию) |
+| `assets/pretrained_nvc2/nvc_v2_5.pt` | Базовый претрейн **NVC V2.5** (440 ч) |
+| `assets/pretrained_nvc2/nvc_v2.pt` | Базовый претрейн **NVC V2** (440 ч) |
+| `assets/vocoders/pc_nsf_hifigan_2025/` | Вокодер PC-NSF-HiFiGAN 44.1 кГц (автозагрузка; совместим с `nsf_hifigan_2024`) |
+| mHuBERT-147 / ContentVec (`assets/mhubert147/`, `assets/contentvec/`) | Извлечение содержания при инференсе и дообучении |
 | RMVPE, FCPE (`assets/rmvpe/`, `assets/fcpe/`) | Извлечение F0 (`rmvpe`, `fcpe`, `rmcpe`) |
 | `assets/pymss_weights/` | Модели разделения PyMSS (`separate`, `pymss`, `cover`) |
 
 ## Google Colab
 
-Блокноты [NVC-Studio.ru.ipynb](NVC-Studio.ru.ipynb) и [NVC-Studio.ipynb](NVC-Studio.ipynb) скачивают сборку `0.3.0` под PyTorch в среде Colab, в ячейке `1` заранее загружают выбранные претрейны `NVC V2` / `NVC V2.5` с [kanoyo/NVC-Pretrained](https://huggingface.co/kanoyo/NVC-Pretrained), вокодер NSF-HiFiGAN 44.1 кГц, ContentVec, RMVPE, FCPE и модели BS-RoFormer для каверов (отключается в ячейке `0`), после чего запускают Studio. Вход защищён логином `nvc` и паролем (`NVC_SHARE_PASSWORD`), а раздел «Без интерфейса» дублирует конвертацию, каверы, разделение и дообучение через CLI-ячейки.
+Блокноты [NVC-Studio.ru.ipynb](NVC-Studio.ru.ipynb) и [NVC-Studio.ipynb](NVC-Studio.ipynb) скачивают сборку `0.4.0` под PyTorch в среде Colab, в ячейке `1` заранее загружают выбранные претрейны (`NVC V3` по умолчанию, `NVC V3 + V2.5`, `NVC V2 + V2.5 + V3`), вокодер PC-NSF-HiFiGAN 44.1 кГц, mHuBERT-147, RMVPE, FCPE и модели BS-RoFormer для каверов (отключается в ячейке `0`), после чего запускают Studio. Вход защищён логином `nvc` и паролем (`NVC_SHARE_PASSWORD`), а раздел «Без интерфейса» дублирует конвертацию, каверы, разделение и дообучение через CLI-ячейки.
 
 ## Бенчмарки и лицензия
 

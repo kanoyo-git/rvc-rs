@@ -51,12 +51,14 @@ class PilotShardDataset(Dataset):
         metadata: dict | None = None,
         pitch_perturb_range: tuple[float, float] = (0.0, 0.0),
         pitch_perturb_prob: float = 0.0,
+        return_ref: bool = False,
     ) -> None:
         self.pilot_dir = Path(pilot_dir)
         self.split = split
         self.cfg = cfg or AudioConfig()
         self.pitch_perturb_range = (float(pitch_perturb_range[0]), float(pitch_perturb_range[1]))
         self.pitch_perturb_prob = float(pitch_perturb_prob)
+        self.return_ref = bool(return_ref)
 
         meta = metadata if metadata is not None else json.loads((self.pilot_dir / "pilot_index.json").read_text(encoding="utf-8"))
         self.num_speakers = int(meta["num_speakers"])
@@ -66,6 +68,11 @@ class PilotShardDataset(Dataset):
             for row in self.rows:
                 grouped.setdefault(row["speaker"], []).append(row)
             self.rows = [row for group in zip_longest(*grouped.values()) for row in group if row][:max_clips]
+
+        self._by_speaker: dict[str, list[int]] = {}
+        if self.return_ref:
+            for i, row in enumerate(self.rows):
+                self._by_speaker.setdefault(str(row["speaker"]), []).append(i)
 
         self._shard_fds: dict[str, object] = {}
         self._prosody: dict[str, dict] = {}
@@ -159,7 +166,7 @@ class PilotShardDataset(Dataset):
             wav_16_ps[:valid_16] = praat_psola_pitch_shift(wav_16[:valid_16], st, sr=self.cfg.analysis_sr)
         valid_mel = self.cfg.crop_frames if valid_44 >= crop_44 else max(1, min(self.cfg.crop_frames, (valid_44 - self.cfg.hop_size) // self.cfg.hop_size))
 
-        return {
+        out_item = {
             "wav_44": torch.from_numpy(wav_seg),
             "wav_16": torch.from_numpy(wav_16),
             "wav_16_ps": torch.from_numpy(wav_16_ps),
@@ -171,6 +178,24 @@ class PilotShardDataset(Dataset):
             "sid": int(row["local_sid"]),
             "group": row["group"],
         }
+        if self.return_ref:
+            peers = self._by_speaker.get(str(row["speaker"]), [idx])
+            if len(peers) >= 2:
+                ref_idx = peers[rng.randrange(len(peers))]
+                if ref_idx == idx:
+                    ref_idx = peers[(peers.index(idx) + 1) % len(peers)]
+            else:
+                ref_idx = idx
+            ref_row = self.rows[ref_idx]
+            ref_wav, _, ref_valid_44 = self._read_flac_crop(ref_row, crop_44, rng)
+            ref_valid_mel = (
+                self.cfg.crop_frames
+                if ref_valid_44 >= crop_44
+                else max(1, min(self.cfg.crop_frames, (ref_valid_44 - self.cfg.hop_size) // self.cfg.hop_size))
+            )
+            out_item["wav_44_ref"] = torch.from_numpy(ref_wav)
+            out_item["valid_mel_ref"] = int(ref_valid_mel)
+        return out_item
 
 
 class SpeakerBalancedSampler(Sampler[tuple[int, int]]):

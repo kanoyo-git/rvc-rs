@@ -234,17 +234,37 @@ def align_f0_vuv_to_mel(
     valid_mel_frames: torch.Tensor | None = None,
     *,
     centered: bool = True,
+    offset: float = 0.0,
+    mode: str = "loglin",
 ) -> tuple[torch.Tensor, torch.Tensor]:
+    if mode not in ("loglin", "nearest"):
+        raise ValueError(f"Unsupported F0 alignment mode={mode!r}; expected 'loglin' or 'nearest'")
     single = f0_100.ndim == 1
     if single:
         f0_100 = f0_100.unsqueeze(0)
         vuv_100 = vuv_100.unsqueeze(0)
 
     if centered:
-        pos = (torch.arange(target_frames, device=f0_100.device) + 0.5) * (512 * 100 / 44_100)
-        pos = pos.clamp(max=f0_100.shape[-1] - 1)
-        f0_86 = f0_100[:, pos.round().long()].float()
-        vuv_86 = torch.lerp(vuv_100[:, pos.long()].float(), vuv_100[:, pos.ceil().long()].float(), pos.frac())
+        max_f0_idx = max(0, f0_100.shape[-1] - 1)
+        pos = ((torch.arange(target_frames, device=f0_100.device, dtype=torch.float32) + float(offset)) * (512 * 100 / 44_100)).clamp(
+            0.0, float(max_f0_idx)
+        )
+        i0 = pos.floor().long()
+        i1 = pos.ceil().long().clamp(max=max_f0_idx)
+        frac = pos - i0.float()
+        vuv_86 = torch.lerp(vuv_100[:, i0].float(), vuv_100[:, i1].float(), frac)
+        near = f0_100[:, pos.round().long().clamp(max=max_f0_idx)].float()
+        if mode == "loglin":
+            f0_a = f0_100[:, i0].float()
+            f0_b = f0_100[:, i1].float()
+            both_v = (f0_a > 30.0) & (f0_b > 30.0)
+            lin = torch.pow(
+                2.0,
+                torch.lerp(torch.log2(f0_a.clamp_min(30.0)), torch.log2(f0_b.clamp_min(30.0)), frac),
+            )
+            f0_86 = torch.where(both_v, lin, near)
+        else:
+            f0_86 = near
         if valid_mel_frames is not None:
             mask = torch.arange(target_frames, device=f0_100.device)[None] < valid_mel_frames[:, None]
             f0_86 = f0_86.masked_fill(~mask, 0.0)
@@ -275,3 +295,29 @@ def encode_f0_features(f0_86: torch.Tensor, vuv_86: torch.Tensor, harmonics: int
         ],
         dim=-1,
     )
+
+
+def apply_f0_dropout(
+    f0_86: torch.Tensor,
+    vuv_86: torch.Tensor,
+    prob: float,
+    min_span: int = 3,
+    max_span: int = 10,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Mask 1-2 short spans (3..10 frames) in `f0_86`/`vuv_86` to simulate tracker dropouts."""
+    if prob <= 0.0 or f0_86.shape[-1] < min_span:
+        return f0_86.clone(), vuv_86.clone()
+    f0_out = f0_86.clone()
+    vuv_out = vuv_86.clone()
+    B, T = f0_out.shape
+    hi_span = max(min_span, min(max_span, T))
+    for row in range(B):
+        if float(torch.rand((), device=f0_out.device).item()) >= prob:
+            continue
+        n_spans = 2 if (T >= 2 * hi_span and float(torch.rand((), device=f0_out.device).item()) < 0.5) else 1
+        for _ in range(n_spans):
+            span = int(torch.randint(min_span, hi_span + 1, (1,), device=f0_out.device).item())
+            s0 = int(torch.randint(0, max(1, T - span + 1), (1,), device=f0_out.device).item())
+            f0_out[row, s0 : s0 + span] = 0.0
+            vuv_out[row, s0 : s0 + span] = 0.0
+    return f0_out, vuv_out

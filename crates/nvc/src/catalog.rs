@@ -99,10 +99,10 @@ impl Paths {
             return resolve_vocoder_dir(&path);
         }
         for candidate in [
-            self.vocoders.join("nsf_hifigan_2024"),
-            self.root.join("vocoders/nsf_hifigan_2024"),
             self.vocoders.join("pc_nsf_hifigan_2025"),
             self.root.join("vocoders/pc_nsf_hifigan_2025"),
+            self.vocoders.join("nsf_hifigan_2024"),
+            self.root.join("vocoders/nsf_hifigan_2024"),
             self.vocoders.clone(),
             self.root.join("vocoders"),
         ] {
@@ -189,21 +189,61 @@ impl ModelInfo {
         let audio_cfg = checkpoint
             .metadata("audio_cfg")?
             .context("NVC v2 checkpoint is missing audio_cfg")?;
-        let rows = *checkpoint
-            .tensor_shape(Some("cfm"), "spk_emb.weight")?
-            .first()
-            .context("NVC v2 checkpoint is missing cfm.spk_emb.weight")?;
-        let speaker_count = rows - 1;
-        ensure!(
-            speaker_count > 0,
-            "NVC v2 model does not contain any speaker embeddings"
-        );
-        if let Some(cfg_spk) = model_cfg.get("num_speakers").and_then(integer) {
+        let use_perceiver = model_cfg
+            .get("use_timbre_perceiver")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let use_baked = model_cfg
+            .get("use_baked_timbre_tokens")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let speaker_count = if use_perceiver {
             ensure!(
-                cfg_spk == speaker_count,
-                "NVC v2 spk_emb rows ({speaker_count}) disagree with model_cfg.num_speakers ({cfg_spk})"
+                !checkpoint
+                    .tensor_shape(Some("cfm"), "null_timbre_tokens")?
+                    .is_empty(),
+                "NVC v2 perceiver checkpoint is missing cfm.null_timbre_tokens"
             );
-        }
+            model_cfg
+                .get("num_speakers")
+                .and_then(integer)
+                .unwrap_or(1)
+                .max(1)
+        } else if use_baked {
+            let rows = *checkpoint
+                .tensor_shape(Some("cfm"), "baked_timbre_tokens")?
+                .first()
+                .context("NVC v2 checkpoint is missing cfm.baked_timbre_tokens")?;
+            let count = rows - 1;
+            ensure!(
+                count > 0,
+                "NVC v2 model does not contain any baked speaker tokens"
+            );
+            if let Some(cfg_spk) = model_cfg.get("num_speakers").and_then(integer) {
+                ensure!(
+                    cfg_spk == count,
+                    "NVC v2 baked_timbre_tokens rows ({count}) disagree with model_cfg.num_speakers ({cfg_spk})"
+                );
+            }
+            count
+        } else {
+            let rows = *checkpoint
+                .tensor_shape(Some("cfm"), "spk_emb.weight")?
+                .first()
+                .context("NVC v2 checkpoint is missing cfm.spk_emb.weight")?;
+            let count = rows - 1;
+            ensure!(
+                count > 0,
+                "NVC v2 model does not contain any speaker embeddings"
+            );
+            if let Some(cfg_spk) = model_cfg.get("num_speakers").and_then(integer) {
+                ensure!(
+                    cfg_spk == count,
+                    "NVC v2 spk_emb rows ({count}) disagree with model_cfg.num_speakers ({cfg_spk})"
+                );
+            }
+            count
+        };
         let sample_rate = audio_cfg.get("sr").and_then(sample_rate);
         let embedder = model_cfg
             .get("encoder_name")

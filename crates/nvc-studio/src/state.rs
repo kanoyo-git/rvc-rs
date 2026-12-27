@@ -880,7 +880,9 @@ impl StudioState {
         }
         let default_pre = opts
             .nvc2_pretrains
-            .first()
+            .iter()
+            .find(|p| p.ends_with("/nvc_v3.pt") || p.as_str() == "nvc_v3.pt")
+            .or_else(|| opts.nvc2_pretrains.first())
             .cloned()
             .unwrap_or_else(|| "custom".to_owned());
         if let Some(v) = get_str("field:nvc2Pretrain")
@@ -1095,11 +1097,18 @@ impl StudioState {
     }
 
     pub fn is_busy(&self) -> bool {
-        self.transport.get_untracked().is_live() || !self.upload_aborts.get_untracked().is_empty()
+        let live = self.transport.with(|tr| tr.is_live());
+        let uploading = self.upload_aborts.with(|m| !m.is_empty());
+        live || uploading
+    }
+
+    pub fn is_busy_untracked(&self) -> bool {
+        self.transport.with_untracked(|tr| tr.is_live())
+            || self.upload_aborts.with_untracked(|m| !m.is_empty())
     }
 
     pub fn start_job(&self, slot: JobSlot, settings: Value, files: Vec<File>) {
-        if self.is_busy() {
+        if self.is_busy_untracked() {
             self.toast(self.t(Msg::BusyTask), true);
             return;
         }

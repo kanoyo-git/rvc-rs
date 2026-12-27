@@ -112,13 +112,40 @@ pub(super) fn extract_full_f0_vuv_rmcpe(
     ))
 }
 
-/// Align 100 Hz `(f0, vuv)` onto 86.13 Hz mel grid (`hop=512 @ 44.1 kHz`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum F0InterpMode {
+    Loglin,
+    Nearest,
+}
+
+/// Align 100 Hz `(f0, vuv)` onto 86.13 Hz mel grid (`hop=512 @ 44.1 kHz`) using default `(offset=0.0, Loglin)`.
 pub fn align_f0_vuv_to_mel(
     f0_100: &Tensor,
     vuv_100: &Tensor,
     target_frames: i64,
     valid_mel_frames: Option<&Tensor>,
     centered: bool,
+) -> Result<(Tensor, Tensor)> {
+    align_f0_vuv_to_mel_with(
+        f0_100,
+        vuv_100,
+        target_frames,
+        valid_mel_frames,
+        centered,
+        0.0,
+        F0InterpMode::Loglin,
+    )
+}
+
+/// Align 100 Hz `(f0, vuv)` onto 86.13 Hz mel grid with explicit sub-frame offset and interpolation mode.
+pub fn align_f0_vuv_to_mel_with(
+    f0_100: &Tensor,
+    vuv_100: &Tensor,
+    target_frames: i64,
+    valid_mel_frames: Option<&Tensor>,
+    centered: bool,
+    offset: f64,
+    mode: F0InterpMode,
 ) -> Result<(Tensor, Tensor)> {
     let single = f0_100.dim() == 1;
     let f0 = if single {
@@ -135,14 +162,31 @@ pub fn align_f0_vuv_to_mel(
     let max_pos = (*f0.size().last().unwrap_or(&1) - 1).max(0) as f64;
 
     let (mut f0_86, mut vuv_86) = if centered {
-        let pos = ((Tensor::f_arange(target_frames, (Kind::Float, dev))? + 0.5)
+        let pos = ((Tensor::f_arange(target_frames, (Kind::Float, dev))? + offset)
             * (512.0 * 100.0 / 44_100.0))
-            .f_clamp_max(max_pos)?;
-        let idx_round = pos.f_round()?.f_to_kind(Kind::Int64)?;
-        let idx_floor = pos.f_to_kind(Kind::Int64)?;
-        let idx_ceil = pos.f_ceil()?.f_to_kind(Kind::Int64)?;
-        let frac = pos.f_frac()?;
-        let f0_86 = f0.f_index_select(1, &idx_round)?.f_to_kind(Kind::Float)?;
+            .f_clamp(0.0, max_pos)?;
+        let idx_round = pos.f_round()?.f_clamp_max(max_pos)?.f_to_kind(Kind::Int64)?;
+        let idx_floor = pos.f_floor()?.f_to_kind(Kind::Int64)?;
+        let idx_ceil = pos.f_ceil()?.f_clamp_max(max_pos)?.f_to_kind(Kind::Int64)?;
+        let frac = &pos - idx_floor.f_to_kind(Kind::Float)?;
+        let near = f0.f_index_select(1, &idx_round)?.f_to_kind(Kind::Float)?;
+        let f0_86 = match mode {
+            F0InterpMode::Nearest => near,
+            F0InterpMode::Loglin => {
+                let f0_a = f0.f_index_select(1, &idx_floor)?.f_to_kind(Kind::Float)?;
+                let f0_b = f0.f_index_select(1, &idx_ceil)?.f_to_kind(Kind::Float)?;
+                let both_v = f0_a.f_gt(30.0)?.f_logical_and(&f0_b.f_gt(30.0)?)?;
+                let lin = f0_a
+                    .f_clamp_min(30.0)?
+                    .f_log2()?
+                    .f_lerp_tensor(
+                        &f0_b.f_clamp_min(30.0)?.f_log2()?,
+                        &frac.f_unsqueeze(0)?,
+                    )?
+                    .f_exp2()?;
+                lin.f_where_self(&both_v, &near)?
+            }
+        };
         let v0 = vuv.f_index_select(1, &idx_floor)?.f_to_kind(Kind::Float)?;
         let v1 = vuv.f_index_select(1, &idx_ceil)?.f_to_kind(Kind::Float)?;
         let vuv_86 = v0.f_lerp_tensor(&v1, &frac.f_unsqueeze(0)?)?;
@@ -212,4 +256,39 @@ pub fn encode_f0_features(f0_86: &Tensor, vuv_86: &Tensor, harmonics: i64) -> Re
     let sin_e = phases.f_sin()? * &voiced_e;
     let cos_e = phases.f_cos()? * &voiced_e;
     Ok(Tensor::f_cat(&[voiced_e, vuv_e, log_e, sin_e, cos_e], -1)?)
+}
+
+/// Mask 1-2 short spans (3..10 frames) in `f0_86` / `vuv_86` to simulate tracker dropouts.
+pub fn apply_f0_dropout<R: rand::Rng + ?Sized>(
+    f0_86: &Tensor,
+    vuv_86: &Tensor,
+    prob: f64,
+    rng: &mut R,
+    min_span: i64,
+    max_span: i64,
+) -> Result<(Tensor, Tensor)> {
+    ensure!(
+        f0_86.dim() == 2 && vuv_86.dim() == 2 && f0_86.size() == vuv_86.size(),
+        "apply_f0_dropout expects matching [B, T] tensors"
+    );
+    let f0_out = f0_86.f_detach_copy()?;
+    let vuv_out = vuv_86.f_detach_copy()?;
+    let (b, t) = f0_86.size2()?;
+    if prob <= 0.0 || t < min_span {
+        return Ok((f0_out, vuv_out));
+    }
+    let hi_span = max_span.min(t).max(min_span);
+    for row in 0..b {
+        if rng.random::<f64>() >= prob {
+            continue;
+        }
+        let n_spans = if t >= 2 * hi_span && rng.random::<bool>() { 2 } else { 1 };
+        for _ in 0..n_spans {
+            let span = rng.random_range(min_span..=hi_span);
+            let s0 = rng.random_range(0..=(t - span));
+            let _ = f0_out.f_narrow(0, row, 1)?.f_narrow(1, s0, span)?.f_zero_()?;
+            let _ = vuv_out.f_narrow(0, row, 1)?.f_narrow(1, s0, span)?.f_zero_()?;
+        }
+    }
+    Ok((f0_out, vuv_out))
 }

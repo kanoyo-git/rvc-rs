@@ -52,6 +52,9 @@ pub struct ConversionSettings {
     pub pitch: f32,
     pub f0_method: PitchMethod,
     pub index_rate: f32,
+    /// Consonant/unvoiced protection factor in `[0, 1]` for retrieval mixing.
+    #[serde(default = "default_protect")]
+    pub protect: f32,
     pub resample_sr: u32,
     pub precision: Precision,
     /// Number of ODE integration steps for NVC v2 models.
@@ -69,12 +72,17 @@ fn default_nvc2_steps() -> u16 {
     12
 }
 
+fn default_protect() -> f32 {
+    0.8
+}
+
 impl Default for ConversionSettings {
     fn default() -> Self {
         Self {
             pitch: 0.0,
             f0_method: PitchMethod::Rmvpe,
             index_rate: 0.75,
+            protect: default_protect(),
             resample_sr: 0,
             precision: Precision::Auto,
             nvc2_steps: default_nvc2_steps(),
@@ -89,6 +97,10 @@ impl ConversionSettings {
         ensure!(
             (0.0..=1.0).contains(&self.index_rate),
             "--index-rate must be between 0 and 1"
+        );
+        ensure!(
+            (0.0..=1.0).contains(&self.protect),
+            "--protect must be between 0 and 1"
         );
         ensure!(
             (1..=64).contains(&self.nvc2_steps),
@@ -125,7 +137,14 @@ mod tests {
         assert_eq!(settings.f0_method, PitchMethod::Rmvpe);
         assert_eq!(settings.precision, Precision::Auto);
         assert_eq!(settings.nvc2_steps, 12);
+        assert!((settings.protect - 0.8).abs() < 1e-6);
         assert!(settings.validate().is_ok());
+
+        let invalid_protect = ConversionSettings {
+            protect: 1.5,
+            ..settings
+        };
+        assert!(invalid_protect.validate().is_err());
 
         let invalid_steps = ConversionSettings {
             nvc2_steps: 0,

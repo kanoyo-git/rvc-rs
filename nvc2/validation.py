@@ -10,6 +10,14 @@ import numpy as np
 import soxr
 import torch
 import torch.nn.functional as F
+import torchaudio
+
+# PyTorch/torchaudio >= 2.9 removed list_audio_backends(), which speechbrain==1.0.3 checks on import.
+if not hasattr(torchaudio, "list_audio_backends"):
+    torchaudio.list_audio_backends = lambda: ["soundfile"]
+if not hasattr(torchaudio, "set_audio_backend"):
+    torchaudio.set_audio_backend = lambda *_args, **_kwargs: None
+
 from speechbrain.lobes.features import Fbank
 from speechbrain.lobes.models.ECAPA_TDNN import ECAPA_TDNN
 from speechbrain.processing.features import InputNormalization
@@ -59,6 +67,14 @@ def check_catastrophic(stats: dict, step: int) -> str | None:
         return f"Dimensional collapse at step {step}: z_erank={stats['z_erank']:.2f}"
     if step >= 4000 and "phonetic_margin_cross" in stats and float(stats["phonetic_margin_cross"]) < 0.60:
         return f"Phonetic collapse at step {step}: phonetic_margin_cross={stats['phonetic_margin_cross']:.4f}"
+    if step >= 8000 and "dv_cnt" in stats and float(stats["dv_cnt"]) < 0.08:
+        return f"Content conditioning collapse at step {step}: dv_cnt={stats['dv_cnt']:.4f}"
+    if step >= 8000 and "dv_spk" in stats and float(stats["dv_spk"]) < 0.025:
+        return f"Speaker conditioning collapse at step {step}: dv_spk={stats['dv_spk']:.4f}"
+    if step >= 8000 and "dv_cfg" in stats and float(stats["dv_cfg"]) < 0.025:
+        return f"CFG null-contrast collapse at step {step}: dv_cfg={stats['dv_cfg']:.4f}"
+    if step >= 8000 and "spk_std" in stats and float(stats["spk_std"]) < 0.05:
+        return f"Speaker representation collapse at step {step}: spk_std={stats['spk_std']:.4f}"
     return None
 
 
@@ -124,6 +140,7 @@ class TransferCheck:
         self.active_p = self.active & self.p_act
 
         self.sids = batch["sid"][::4].to(device)
+        self.ref_wav_44 = batch["wav_44"][1::4].to(device)
         self.rms = extract_log_rms_86hz(batch["wav_44"][::4].to(device), self.cfg, gain_jitter_db=0.0)
         self.f0, self.vuv = align_f0_vuv_to_mel(batch["f0_100"][::4].to(device), batch["vuv_100"][::4].to(device), self.cfg.crop_frames, centered=True)
         self.speaker_ids = self.sids.tolist()
@@ -148,8 +165,51 @@ class TransferCheck:
         inputs, _ = resample_content_to_mel(cond[::4], self.mask[::4], self.cfg.crop_frames)
         feats = encode_f0_features(self.f0, self.vuv, harmonics=cfm.cfg.f0_harmonics)
         harm_mel = build_harmonic_mel_comb(self.f0, self.vuv, mel_ext) if cfm.cfg.use_harm_comb else None
+
+        use_perc = bool(getattr(cfm.cfg, "use_timbre_perceiver", False))
+        mel_ref = None
+        ref_mask = None
+        tgt_sids = self.sids.roll(-1)
+        if use_perc:
+            raw_ref = mel_ext(self.ref_wav_44.roll(-1, dims=0))
+            mel_ref = mel_ext.normalize(raw_ref)
+            ref_mask = raw_ref.amax(dim=1) > -10.5
+            tgt_sids = None
+
         with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=self.device.type == "cuda"):
-            mels = cfm.sample(inputs, feats, self.rms, self.sids.roll(-1), harm_mel=harm_mel, steps=12, schedule="fine_end", seed=42)
+            mels = cfm.sample(
+                inputs, feats, self.rms, tgt_sids, harm_mel=harm_mel,
+                steps=12, schedule="fine_end", seed=42,
+                mel_ref=mel_ref, ref_mask=ref_mask,
+            )
+            # Anti-collapse sensitivity probes at t=0.5 (detects FiLM/content/CFG collapse early).
+            B_p = inputs.shape[0]
+            gen_p = torch.Generator(device=self.device).manual_seed(123)
+            x_probe = torch.randn((B_p, cfm.cfg.n_mels, self.cfg.crop_frames), device=self.device, generator=gen_p)
+            t_probe = torch.full((B_p,), 0.5, device=self.device)
+            c_enc = cfm.encode_condition(inputs, feats, self.rms)
+            c_enc_roll = cfm.encode_condition(inputs.roll(1, dims=0), feats, self.rms)
+            v_tgt = cfm.forward_with_cond(x_probe, t_probe, c_enc, tgt_sids, harm_mel=harm_mel, mel_ref=mel_ref, ref_mask=ref_mask).float()
+            v_null = cfm.forward_with_cond(x_probe, t_probe, c_enc, None, harm_mel=harm_mel, mel_ref=None, ref_mask=None).float()
+            v_cswap = cfm.forward_with_cond(x_probe, t_probe, c_enc_roll, tgt_sids, harm_mel=harm_mel, mel_ref=mel_ref, ref_mask=ref_mask).float()
+            tgt_sids_roll = None if tgt_sids is None else tgt_sids.roll(1, dims=0)
+            mel_ref_roll = None if mel_ref is None else mel_ref.roll(1, dims=0)
+            ref_mask_roll = None if ref_mask is None else ref_mask.roll(1, dims=0)
+            v_sswap = cfm.forward_with_cond(x_probe, t_probe, c_enc, tgt_sids_roll, harm_mel=harm_mel, mel_ref=mel_ref_roll, ref_mask=ref_mask_roll).float()
+        dv_cnt = float((v_tgt - v_cswap).square().mean().sqrt().item())
+        dv_cfg = float((v_tgt - v_null).square().mean().sqrt().item())
+        dv_spk = float((v_tgt - v_sswap).square().mean().sqrt().item())
+
+        # Speaker geometry health probe (detects V3 FiLM speaker variance / null-distance collapse).
+        spk_h_tgt, tok_tgt = cfm._resolve_speaker(B_p, self.device, torch.float32, tgt_sids, mel_ref, ref_mask, None)
+        spk_h_null, tok_null = cfm._resolve_speaker(B_p, self.device, torch.float32, None, None, None, None)
+        if tok_tgt is not None and tok_null is not None:
+            spk_std = float(tok_tgt.float().std(dim=0, unbiased=False).mean().item())
+            spk_null_dist = float((tok_tgt.float() - tok_null.float()).norm(dim=-1).mean().item())
+        else:
+            spk_std = float(spk_h_tgt.float().std(dim=0, unbiased=False).mean().item())
+            spk_null_dist = float((spk_h_tgt.float() - spk_h_null.float()).norm(dim=-1).mean().item())
+
         denorm = mel_ext.denormalize(mels.float())
         if mel_ext.cfg.vocoder_type == "pc_nsf_hifigan":
             audio = decode_pc_nsf_fp32(vocoder, denorm, self.f0).cpu().numpy()
@@ -166,6 +226,11 @@ class TransferCheck:
             "phonetic_margin_cross": round(float(same - cross), 5),
             "pitch_m6_cos": round(float(same_p6), 5),
             "z_erank": round(effective_rank(z_c, self.active), 2),
+            "dv_cnt": round(dv_cnt, 4),
+            "dv_spk": round(dv_spk, 4),
+            "dv_cfg": round(dv_cfg, 4),
+            "spk_std": round(spk_std, 4),
+            "spk_null_dist": round(spk_null_dist, 3),
             "pairs": [
                 {"source": sid, "target": self.speaker_ids[(i + 1) % 6], "to_src": round(float(src[i]), 5), "to_tgt": round(float(tgt[i]), 5)}
                 for i, sid in enumerate(self.speaker_ids)

@@ -1037,7 +1037,8 @@ input[type="range"]:disabled {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  justify-content: space-between;
+  gap: 8px 12px;
   min-height: 56px;
   padding: 12px 14px;
   border: 1px dashed var(--rule-strong);
@@ -1058,6 +1059,14 @@ input[type="range"]:disabled {
   background: var(--accent-soft);
 }
 
+.drop-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
 .drop-icon {
   color: var(--ink-3);
   width: 16px;
@@ -1074,7 +1083,7 @@ input[type="range"]:disabled {
 .drop-text {
   display: flex;
   flex-direction: column;
-  flex: 1 1 160px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -1089,9 +1098,28 @@ input[type="range"]:disabled {
   line-height: 16px;
 }
 
-.drop-name {
-  margin-left: auto;
+.drop-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   max-width: 100%;
+  margin-left: auto;
+}
+
+.drop-file[data-empty="false"] {
+  flex: 1 1 100%;
+  justify-content: space-between;
+  margin-left: 0;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-sm);
+  background: var(--bus);
+}
+
+.drop-name {
+  min-width: 0;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1105,7 +1133,14 @@ input[type="range"]:disabled {
 }
 
 .drop .drop-clear {
-  margin-left: -4px;
+  width: 28px;
+  height: 28px;
+  margin-left: 0;
+  flex: none;
+}
+
+.drop .drop-clear:hover:not(:disabled) {
+  background: var(--well-hover);
 }
 
 /* Progress strip */
@@ -1841,6 +1876,12 @@ input[type="range"].player-vol-range::-moz-range-thumb {
   }
 
   .btn.compact-btn {
+    min-height: 36px;
+  }
+
+  .drop .drop-clear {
+    width: 36px;
+    height: 36px;
     min-height: 36px;
   }
 

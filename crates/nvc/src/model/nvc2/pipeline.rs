@@ -13,8 +13,8 @@ use super::config::{AudioConfig, ModelConfig, OdeSchedule};
 use super::content::{ArtistIndex, ContentExtractor, normalize_content, resample_content_to_mel};
 use super::mel::{Nvc2MelExtractor, build_harmonic_mel_comb, extract_log_rms_86hz};
 use super::pitch::{
-    align_f0_vuv_to_mel, encode_f0_features, extract_full_f0_vuv, extract_full_f0_vuv_fcpe,
-    extract_full_f0_vuv_rmcpe,
+    F0InterpMode, align_f0_vuv_to_mel_with, encode_f0_features, extract_full_f0_vuv,
+    extract_full_f0_vuv_fcpe, extract_full_f0_vuv_rmcpe,
 };
 use super::vocoder::{DecodeWindow, PcNsfHifiganGenerator, decode_context_trim};
 use crate::audio;
@@ -101,17 +101,26 @@ impl Nvc2Engine {
                     .and_then(json_f64)
                     .is_some_and(|p| p > 0.0);
 
-            let ref_cfm = resolve_ref_pretrain(paths, model_path, &ckpt, options)?
-                .map(|ref_path| -> Result<Nvc2Cfm> {
-                    let mut ref_ckpt = Checkpoint::open(&ref_path)?;
-                    let ref_model_json = ref_ckpt
-                        .metadata("model_cfg")?
-                        .context("reference pretrain missing model_cfg")?;
-                    let ref_cfg = ModelConfig::from_json(&ref_model_json)?;
-                    let ref_weights = Weights::new(ref_ckpt.weights(Some("cfm"), Device::Cpu)?);
-                    Nvc2Cfm::from_weights(ref_weights, ref_cfg, device)
-                })
-                .transpose()?;
+            let env_override = ref_pretrain_env_override();
+            let ref_cfm = if should_load_ref_pretrain(
+                has_null_cfg_distill,
+                options,
+                env_override.as_deref(),
+            ) {
+                resolve_ref_pretrain(paths, model_path, &ckpt, options)?
+                    .map(|ref_path| -> Result<Nvc2Cfm> {
+                        let mut ref_ckpt = Checkpoint::open(&ref_path)?;
+                        let ref_model_json = ref_ckpt
+                            .metadata("model_cfg")?
+                            .context("reference pretrain missing model_cfg")?;
+                        let ref_cfg = ModelConfig::from_json(&ref_model_json)?;
+                        let ref_weights = Weights::new(ref_ckpt.weights(Some("cfm"), Device::Cpu)?);
+                        Nvc2Cfm::from_weights(ref_weights, ref_cfg, device)
+                    })
+                    .transpose()?
+            } else {
+                None
+            };
 
             let artist_index = ckpt
                 .tensor_field("artist_index", Device::Cpu)?
@@ -187,6 +196,181 @@ impl Nvc2Engine {
     ) -> Result<Audio> {
         settings.validate()?;
         tch::no_grad(|| self.convert_inner(samples, sample_rate, settings, auto_register, 42))
+    }
+
+    fn encode_content_full(
+        &self,
+        wav_44: &[f32],
+        f0_86_full: &Tensor,
+        total_frames: i64,
+        settings: ConversionSettings,
+    ) -> Result<Tensor> {
+        let mut wav_16_full =
+            audio::resample(wav_44, self.audio_cfg.sr, self.audio_cfg.analysis_sr);
+        if wav_16_full.len() < 400 {
+            wav_16_full.resize(400, 0.0);
+        }
+        let n16 = wav_16_full.len();
+        let t50_full = ((n16 - 400) / 320 + 1) as i64;
+        let windows =
+            plan_content_windows(n16, CONTENT_WIN_SAMPLES_16K, CONTENT_STRIDE_SAMPLES_16K);
+
+        let (c50_full, m50_full) = if windows.len() == 1 {
+            let w16_t = Tensor::f_from_slice(&wav_16_full)?
+                .f_to_device(self.device)?
+                .f_unsqueeze(0)?;
+            let len16 = Tensor::f_from_slice(&[n16 as i64])?.f_to_device(self.device)?;
+            let (h50, m50) = self.extractor.forward(&w16_t, Some(&len16))?;
+            let (mut h_in, act50) = normalize_content(
+                &h50,
+                &w16_t,
+                Some(&len16),
+                &m50,
+                &self.model_cfg.content_norm,
+                self.model_cfg.active_in_rms_db,
+            )?;
+            if settings.index_rate > 0.0
+                && let Some(index) = &self.artist_index
+            {
+                let t50 = h_in.size()[1];
+                let vuv_50 = f0_86_full
+                    .f_gt(30.0)?
+                    .f_to_kind(Kind::Float)?
+                    .f_unsqueeze(1)?
+                    .f_upsample_linear1d([t50], false, None)?
+                    .f_squeeze_dim(1)?;
+                h_in = index.mix_with(
+                    &h_in,
+                    f64::from(settings.index_rate),
+                    Some(&act50),
+                    Some(&vuv_50),
+                    f64::from(settings.protect),
+                    0.45,
+                    0.62,
+                )?;
+            }
+            let (c50, _, _) = self.bottleneck.forward(&h_in, Some(&act50))?;
+            (c50, m50)
+        } else {
+            let ov_50 =
+                (((CONTENT_WIN_SAMPLES_16K - 400) / 320 + 1) - (CONTENT_STRIDE_SAMPLES_16K / 320))
+                    as i64;
+            let fade_idx = Tensor::f_arange(ov_50, (Kind::Float, self.device))? + 0.5;
+            let fade_in = (fade_idx * (std::f64::consts::PI / ov_50 as f64))
+                .f_cos()?
+                .f_mul_scalar(-0.5)?
+                .f_add_scalar(0.5)?;
+
+            let mut c50_accum: Option<Tensor> = None;
+            let mut c50_w_sum = Tensor::f_zeros([1, t50_full, 1], (Kind::Float, self.device))?;
+            let mut m50_full: Option<Tensor> = None;
+
+            for (idx, &(s16, e16)) in windows.iter().enumerate() {
+                let seg_16 = &wav_16_full[s16..e16];
+                let w16_t = Tensor::f_from_slice(seg_16)?
+                    .f_to_device(self.device)?
+                    .f_unsqueeze(0)?;
+                let len16 = Tensor::f_from_slice(&[seg_16.len() as i64])?.f_to_device(self.device)?;
+                let (h50_w, m50_w) = self.extractor.forward(&w16_t, Some(&len16))?;
+                let (mut h_in_w, act50_w) = normalize_content(
+                    &h50_w,
+                    &w16_t,
+                    Some(&len16),
+                    &m50_w,
+                    &self.model_cfg.content_norm,
+                    self.model_cfg.active_in_rms_db,
+                )?;
+                let t50_w = h_in_w.size()[1];
+                if settings.index_rate > 0.0
+                    && let Some(index) = &self.artist_index
+                {
+                    let tf_usize = total_frames.max(1) as usize;
+                    let f86_s = ((s16 * tf_usize) as f64 / n16 as f64).round() as i64;
+                    let f86_s = f86_s.clamp(0, total_frames - 1);
+                    let f86_e = (((e16 * tf_usize) as f64 / n16 as f64).round() as i64)
+                        .clamp(f86_s + 1, total_frames);
+                    let vuv_50_w = f0_86_full
+                        .f_narrow(1, f86_s, f86_e - f86_s)?
+                        .f_gt(30.0)?
+                        .f_to_kind(Kind::Float)?
+                        .f_unsqueeze(1)?
+                        .f_upsample_linear1d([t50_w], false, None)?
+                        .f_squeeze_dim(1)?;
+                    h_in_w = index.mix_with(
+                        &h_in_w,
+                        f64::from(settings.index_rate),
+                        Some(&act50_w),
+                        Some(&vuv_50_w),
+                        f64::from(settings.protect),
+                        0.45,
+                        0.62,
+                    )?;
+                }
+                let (c50_w, _, _) = self.bottleneck.forward(&h_in_w, Some(&act50_w))?;
+                let f_off = (s16 / 320) as i64;
+                let cur_len = match &c50_accum {
+                    Some(acc) => acc.size()[1],
+                    None => {
+                        let t_alloc = t50_full.max(f_off + t50_w);
+                        let c_dim = c50_w.size()[2];
+                        c50_accum = Some(Tensor::f_zeros(
+                            [1, t_alloc, c_dim],
+                            (Kind::Float, self.device),
+                        )?);
+                        if t_alloc > t50_full {
+                            c50_w_sum =
+                                Tensor::f_zeros([1, t_alloc, 1], (Kind::Float, self.device))?;
+                        }
+                        m50_full = Some(Tensor::f_zeros([1, t_alloc], (m50_w.kind(), self.device))?);
+                        t_alloc
+                    }
+                };
+                if f_off + t50_w > cur_len {
+                    let extra = f_off + t50_w - cur_len;
+                    let acc = c50_accum.take().expect("allocated on first iteration");
+                    let c_dim = acc.size()[2];
+                    let pad_acc = Tensor::f_zeros([1, extra, c_dim], (Kind::Float, self.device))?;
+                    c50_accum = Some(Tensor::f_cat(&[acc, pad_acc], 1)?);
+                    let pad_w = Tensor::f_zeros([1, extra, 1], (Kind::Float, self.device))?;
+                    c50_w_sum = Tensor::f_cat(&[c50_w_sum, pad_w], 1)?;
+                    let m_old = m50_full.take().expect("allocated on first iteration");
+                    let pad_m = Tensor::f_zeros([1, extra], (m_old.kind(), self.device))?;
+                    m50_full = Some(Tensor::f_cat(&[m_old, pad_m], 1)?);
+                }
+
+                let win_w = Tensor::f_ones([t50_w], (Kind::Float, self.device))?;
+                let k_fade = ov_50.min((t50_w / 2).max(1));
+                if idx > 0 {
+                    let mut head = win_w.f_narrow(0, 0, k_fade)?;
+                    let _ = head.f_mul_(&fade_in.f_narrow(0, 0, k_fade)?)?;
+                }
+                if idx + 1 < windows.len() {
+                    let mut tail = win_w.f_narrow(0, t50_w - k_fade, k_fade)?;
+                    let fade_out = fade_in
+                        .f_narrow(0, 0, k_fade)?
+                        .f_neg()?
+                        .f_add_scalar(1.0)?;
+                    let _ = tail.f_mul_(&fade_out)?;
+                }
+                let w_col = win_w.f_view([1, t50_w, 1])?;
+                let acc = c50_accum.as_ref().expect("allocated");
+                let mut acc_slice = acc.f_narrow(1, f_off, t50_w)?;
+                let _ = acc_slice.f_add_(&(c50_w.f_to_kind(Kind::Float)? * &w_col))?;
+                let mut w_slice = c50_w_sum.f_narrow(1, f_off, t50_w)?;
+                let _ = w_slice.f_add_(&w_col)?;
+                let m_acc = m50_full.as_ref().expect("allocated");
+                let mut m_slice = m_acc.f_narrow(1, f_off, t50_w)?;
+                let merged_m = m_slice.f_logical_or(&m50_w)?;
+                let _ = m_slice.f_copy_(&merged_m);
+            }
+            let c50_acc = c50_accum.context("empty content windows")?;
+            let m50_acc = m50_full.context("empty content mask")?;
+            let c50 = c50_acc / c50_w_sum.f_clamp_min(1e-6)?;
+            (c50, m50_acc)
+        };
+
+        let (c_512_full, _) = resample_content_to_mel(&c50_full, &m50_full, total_frames, None)?;
+        Ok(c_512_full)
     }
 
     fn convert_inner(
@@ -305,12 +489,26 @@ impl Nvc2Engine {
         }
 
         let total_frames = (wav_44.len() / hop).max(1) as i64;
-        let (f0_86_full, vuv_86_full) = align_f0_vuv_to_mel(
+        let f0_offset = if self.vocoder.is_mini_nsf() { 0.0 } else { 0.07 };
+        let f0_86_full_vuv = align_f0_vuv_to_mel_with(
             &f0_100_full.f_unsqueeze(0)?,
             &vuv_100_full.f_unsqueeze(0)?,
             total_frames,
             None,
             true,
+            f0_offset,
+            F0InterpMode::Loglin,
+        )?;
+        let (f0_86_full, vuv_86_full) = f0_86_full_vuv;
+        let c_512_full =
+            self.encode_content_full(&wav_44, &f0_86_full, total_frames, settings)?;
+        let wav_44_full_t = Tensor::f_from_slice(&wav_44)?.f_to_device(self.device)?;
+        let rms_norm_full =
+            extract_log_rms_86hz(&wav_44_full_t, &self.audio_cfg, 0.0)?.f_unsqueeze(0)?;
+        tch::manual_seed(seed);
+        let eps_full = Tensor::f_randn(
+            [1, self.audio_cfg.n_mels, total_frames + 16],
+            (Kind::Float, self.device),
         )?;
 
         // Tapered CFG: defaults to 0.8 (6–9 kHz taper) when ref_cfm or null-CFG distillation is available, else 0.0.
@@ -351,16 +549,35 @@ impl Nvc2Engine {
                 seg_44.resize(min_tail, 0.0);
             }
             let n_frames = (seg_44.len() / hop) as i64;
-            let seg_16 = audio::resample(&seg_44, self.audio_cfg.sr, self.audio_cfg.analysis_sr);
 
             let f_start = (pos / hop) as i64;
             let f_avail = (total_frames.min(f_start + n_frames)) - f_start;
             let mut f0_86 = f0_86_full.f_narrow(1, f_start, f_avail)?;
             let mut vuv_86 = vuv_86_full.f_narrow(1, f_start, f_avail)?;
-            if f_avail < n_frames {
+            let c_512_base = c_512_full.f_narrow(1, f_start, f_avail)?;
+            let c_512 = if f_avail < n_frames {
                 f0_86 = f0_86.f_constant_pad_nd([0, n_frames - f_avail])?;
                 vuv_86 = vuv_86.f_constant_pad_nd([0, n_frames - f_avail])?;
-            }
+                let c_dim = c_512_base.size()[2];
+                let pad_c = Tensor::f_zeros(
+                    [1, n_frames - f_avail, c_dim],
+                    (c_512_base.kind(), self.device),
+                )?;
+                Tensor::f_cat(&[c_512_base, pad_c], 1)?
+            } else {
+                c_512_base
+            };
+
+            let rms_len = rms_norm_full.size()[1];
+            let r_avail = (rms_len.min(f_start + n_frames)) - f_start;
+            let rms_base = rms_norm_full.f_narrow(1, f_start, r_avail)?;
+            let rms_norm = if r_avail < n_frames {
+                let pad_rms =
+                    Tensor::f_full([1, n_frames - r_avail], -2.0, (rms_base.kind(), self.device))?;
+                Tensor::f_cat(&[rms_base, pad_rms], 1)?
+            } else {
+                rms_base
+            };
 
             let f0_feats = encode_f0_features(&f0_86, &vuv_86, self.model_cfg.f0_harmonics)?;
             let harm_mel = if self.model_cfg.use_harm_comb {
@@ -368,29 +585,7 @@ impl Nvc2Engine {
             } else {
                 None
             };
-            let wav_44_t = Tensor::f_from_slice(&seg_44)?.f_to_device(self.device)?;
-            let rms_norm = extract_log_rms_86hz(&wav_44_t, &self.audio_cfg, 0.0)?.f_unsqueeze(0)?;
-
-            let w16_t = Tensor::f_from_slice(&seg_16)?
-                .f_to_device(self.device)?
-                .f_unsqueeze(0)?;
-            let len16 = Tensor::f_from_slice(&[seg_16.len() as i64])?.f_to_device(self.device)?;
-            let (h50, m50) = self.extractor.forward(&w16_t, Some(&len16))?;
-            let (mut h_in, act50) = normalize_content(
-                &h50,
-                &w16_t,
-                Some(&len16),
-                &m50,
-                &self.model_cfg.content_norm,
-                self.model_cfg.active_in_rms_db,
-            )?;
-            if settings.index_rate > 0.0
-                && let Some(index) = &self.artist_index
-            {
-                h_in = index.mix(&h_in, f64::from(settings.index_rate), Some(&act50))?;
-            }
-            let (c50, _, _) = self.bottleneck.forward(&h_in, Some(&act50))?;
-            let (c_512, _) = resample_content_to_mel(&c50, &m50, n_frames, None)?;
+            let eps_chunk = eps_full.f_narrow(2, f_start, n_frames)?;
 
             let steps = usize::from(settings.nvc2_steps.max(1));
             let pred_mel = self.amp_precision.run(|| {
@@ -412,7 +607,7 @@ impl Nvc2Engine {
                     } else {
                         None
                     },
-                    None,
+                    Some(&eps_chunk),
                 )
             })?;
             let pred_log_mel = self
@@ -491,6 +686,28 @@ impl Nvc2Engine {
     }
 }
 
+pub(super) const CONTENT_WIN_SAMPLES_16K: usize = 384_000;
+pub(super) const CONTENT_STRIDE_SAMPLES_16K: usize = 352_000;
+
+pub(super) fn plan_content_windows(
+    n_samples_16k: usize,
+    win_samples: usize,
+    stride_samples: usize,
+) -> Vec<(usize, usize)> {
+    if n_samples_16k <= win_samples + 319 {
+        return vec![(0, n_samples_16k)];
+    }
+    let mut windows = Vec::new();
+    let mut pos16 = 0usize;
+    while pos16 + win_samples + 319 < n_samples_16k {
+        windows.push((pos16, pos16 + win_samples));
+        pos16 += stride_samples;
+    }
+    let s_last = ((n_samples_16k - win_samples) / 320) * 320;
+    windows.push((s_last, n_samples_16k));
+    windows
+}
+
 pub(super) fn compute_whisper_safe_rms_gain<F>(
     wav_44: &[f32],
     sr: u32,
@@ -540,7 +757,8 @@ where
         let p_scale = (0.08 / med_rms.max(1e-5)).min(0.90 / probe_pk.max(1e-5)) as f32;
         let scaled_probe: Vec<f32> = probe_44.iter().map(|&s| s * p_scale).collect();
         let voiced_ratio = probe_voiced_ratio(&scaled_probe)?;
-        max_g = if voiced_ratio < 0.18 { 2.0 } else { 8.0 };
+        // Cap quiet-input boost at 4x (+12 dB) so quiet speech / UVR noise floors stay controlled.
+        max_g = if voiced_ratio < 0.18 { 2.0 } else { 4.0 };
     }
     let mut gain = (target_active_rms / med_rms).clamp(0.25, max_g);
     let pk = wav_44
@@ -562,6 +780,26 @@ fn window_rms(samples: &[f32]) -> f64 {
 
 fn json_f64(v: Value) -> Option<f64> {
     v.as_f64().or_else(|| v.as_i64().map(|n| n as f64))
+}
+
+fn ref_pretrain_env_override() -> Option<String> {
+    std::env::var_os("NVC_NVC2_REF_PRETRAIN")
+        .or_else(|| std::env::var_os("RVC_NVC2_REF_PRETRAIN"))
+        .map(|s| s.to_string_lossy().into_owned())
+}
+
+pub(super) fn should_load_ref_pretrain(
+    has_null_cfg_distill: bool,
+    options: &Nvc2Options,
+    env_override: Option<&str>,
+) -> bool {
+    if options.ref_pretrain.is_some() {
+        return true;
+    }
+    if let Some(trimmed) = env_override.map(str::trim).filter(|s| !s.is_empty()) {
+        return !trimmed.eq_ignore_ascii_case("none") && !trimmed.eq_ignore_ascii_case("off");
+    }
+    !has_null_cfg_distill
 }
 
 pub(super) fn resolve_ref_pretrain(
@@ -627,6 +865,9 @@ pub(super) fn resolve_ref_pretrain(
     }
     let pre_norm = pre_str.replace('\\', "/");
     let file_str = raw.file_name().and_then(|s| s.to_str());
+    if file_str == Some("ckpt_100000.pt") || pre_norm.contains("nvc3_v6_bn96_2view_ib15_100k") {
+        candidates.push(paths.root.join("assets/pretrained_nvc2/nvc_v3.pt"));
+    }
     if file_str == Some("ckpt_60000.pt") || pre_norm.contains("nvc2_full_440h") {
         candidates.push(paths.root.join("assets/pretrained_nvc2/nvc_v2.pt"));
     }

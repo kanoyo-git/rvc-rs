@@ -104,7 +104,7 @@ impl Cache {
     ) -> Result<Self> {
         let mut common = Sha256::new();
         // Bump the recipe revision if the Cover DSP, model defaults or encoding change.
-        common.update(b"NVC2 Cover render v2\0");
+        common.update(b"NVC2 Cover render v3\0");
         common.update(env!("CARGO_PKG_VERSION"));
         let device = crate::model::weights::device(&request.device)?;
         let options = serde_json::json!([

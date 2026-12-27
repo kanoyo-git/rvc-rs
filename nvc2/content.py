@@ -152,7 +152,14 @@ def _compute_active_mask(
 
     frames = padded.unfold(dimension=1, size=400, step=320)
     t_avail = min(T50, frames.shape[1])
-    mean_sq = frames[:, :t_avail].square().mean(dim=-1)
+    seg = frames[:, :t_avail]
+    # 160-4000 Hz voice-band energy (40 Hz/bin -> bins 4..100 inclusive) with RMS-normalized Hann
+    # window so DC and 60 Hz 808 sub-bass bleed do not falsely open the active content gate.
+    hann = torch.hann_window(400, periodic=True, device=device, dtype=torch.float32)
+    w_norm = hann * torch.rsqrt(hann.square().mean())
+    spec = torch.fft.rfft(seg * w_norm, dim=-1)
+    bp = spec[..., 4:101]
+    mean_sq = (2.0 / (400.0 * 400.0)) * (bp.real.square() + bp.imag.square()).sum(dim=-1)
     thr_sq = 10.0 ** (rms_db_thr / 10.0)
 
     act_mask = torch.zeros_like(m50)

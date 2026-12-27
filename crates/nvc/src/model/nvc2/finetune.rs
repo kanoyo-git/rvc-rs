@@ -21,7 +21,7 @@ use super::content::{
 use super::losses::{Nvc2SpectralLoss, energy_balanced_flow_loss};
 use super::mel::{Nvc2MelExtractor, build_harmonic_mel_comb, extract_log_rms_86hz};
 use super::perturb::gpu_timbre_perturb_with_degrade;
-use super::pitch::{align_f0_vuv_to_mel, encode_f0_features, extract_full_f0_vuv};
+use super::pitch::{align_f0_vuv_to_mel, apply_f0_dropout, encode_f0_features, extract_full_f0_vuv};
 use crate::audio;
 use crate::catalog::{Embedder, Paths};
 use crate::checkpoint::{
@@ -79,9 +79,12 @@ pub struct Request {
     /// Pitch shift limit (+/- semitones) for content invariance (`None` selects 4.0 for V3).
     #[arg(long)]
     pub pitch_perturb: Option<f64>,
-    /// Probability of acoustic degradation on perturbed items (`None` selects 0.15 for V3).
+    /// Probability of acoustic degradation on perturbed items (`None` selects 0.35 for V3).
     #[arg(long)]
     pub degrade_prob: Option<f64>,
+    /// Probability of short random F0 span dropout on conditioning inputs (`None` selects 0.12 for V3).
+    #[arg(long)]
+    pub f0_drop_prob: Option<f64>,
 }
 
 impl Default for Request {
@@ -104,6 +107,7 @@ impl Default for Request {
             null_cfg_prob: None,
             pitch_perturb: None,
             degrade_prob: None,
+            f0_drop_prob: None,
         }
     }
 }
@@ -161,6 +165,12 @@ pub fn run(
             "degrade_prob must be between 0 and 1"
         );
     }
+    if let Some(fp) = request.f0_drop_prob {
+        ensure!(
+            fp.is_finite() && (0.0..=1.0).contains(&fp),
+            "f0_drop_prob must be between 0 and 1"
+        );
+    }
 
     let pretrain_path = crate::assets::pretrain_if_known(paths, &request.pretrain, &mut progress)?;
     ensure!(
@@ -206,7 +216,6 @@ pub fn run(
         progress("Preparing NVC v2 assets").is_continue(),
         "finetune cancelled"
     );
-    let content_dir = Embedder::Contentvec.install(paths, &mut progress)?;
     crate::assets::pitch(paths, crate::model::PitchMethod::Rmvpe, &mut progress)?;
 
     let device = weights::device(&request.device)?;
@@ -236,12 +245,14 @@ pub fn run(
             .metadata("model_cfg")?
             .context("pretrain missing model_cfg")?,
     )?;
+    let embedder: Embedder = serde_json::from_value(serde_json::Value::String(
+        pre_mcfg.encoder_name.clone(),
+    ))
+    .context("unsupported NVC v2 embedder")?;
+    let content_dir = embedder.install(paths, &mut progress)?;
     let bn_weights = Weights::new(pre_ckpt.weights(Some("bottleneck"), Device::Cpu)?);
     let bn_cpu_state = pre_ckpt.weights(Some("bottleneck"), Device::Cpu)?;
     let bottleneck = InvBottleneck::from_weights(bn_weights, &pre_mcfg, device)?;
-    let cfm_pre_weights = Weights::new(pre_ckpt.weights(Some("cfm"), Device::Cpu)?);
-    let cfm = Nvc2Cfm::from_pretrain_for_finetune(cfm_pre_weights, &pre_mcfg, device)?;
-    let ft_mcfg = cfm.cfg.clone();
 
     ensure!(
         progress("Analyzing artist recordings and F0").is_continue(),
@@ -256,6 +267,40 @@ pub fn run(
         device,
     )?;
     drop(rmvpe);
+
+    let mel_ext = Nvc2MelExtractor::new(audio_cfg.clone(), device)?;
+    let cfm_pre_weights = Weights::new(pre_ckpt.weights(Some("cfm"), Device::Cpu)?);
+    let artist_mels_owned = if pre_mcfg.use_timbre_perceiver && !dataset.active_starts.is_empty() {
+        let crop_44 = audio_cfg.crop_samples() as usize;
+        let max_crops = dataset.active_starts.len().min(32);
+        let stride = (dataset.active_starts.len() / max_crops).max(1);
+        let mut crops = Vec::with_capacity(max_crops);
+        for idx in (0..dataset.active_starts.len()).step_by(stride).take(max_crops) {
+            let s = dataset.active_starts[idx];
+            let end = (s + crop_44).min(dataset.train_wav_44.len());
+            let mut buf = vec![0.0_f32; crop_44];
+            let take = end.saturating_sub(s);
+            buf[..take].copy_from_slice(&dataset.train_wav_44[s..s + take]);
+            crops.push(Tensor::f_from_slice(&buf)?);
+        }
+        let wav_batch = Tensor::f_stack(&crops, 0)?.f_to_device(device)?;
+        let raw_mel = tch::no_grad(|| mel_ext.forward(&wav_batch))?;
+        let norm_mel = tch::no_grad(|| mel_ext.normalize(&raw_mel))?;
+        let ref_mask = tch::no_grad(|| raw_mel.f_amax(&[1_i64][..], false)?.f_gt(-10.5))?;
+        Some((norm_mel, ref_mask))
+    } else {
+        None
+    };
+    let cfm = Nvc2Cfm::from_pretrain_for_finetune_with_artist(
+        cfm_pre_weights,
+        &pre_mcfg,
+        device,
+        artist_mels_owned
+            .as_ref()
+            .map(|(m, mask)| (m, Some(mask))),
+    )?;
+    drop(artist_mels_owned);
+    let ft_mcfg = cfm.cfg.clone();
 
     let train_sec = dataset.train_wav_44.len() as f64 / f64::from(audio_cfg.sr);
     let v3_ft = !request.no_v3_ft;
@@ -290,7 +335,10 @@ pub fn run(
     let pitch_prob = if pitch_lim > 0.0 { 0.15 } else { 0.0 };
     let degrade_prob = request
         .degrade_prob
-        .unwrap_or(if v3_ft { 0.15 } else { 0.0 });
+        .unwrap_or(if v3_ft { 0.35 } else { 0.0 });
+    let f0_drop_prob = request
+        .f0_drop_prob
+        .unwrap_or(if v3_ft { 0.12 } else { 0.0 });
     let perturb_prob = if v3_ft { 0.50 } else { 0.35 };
     let warp_range = if v3_ft { (0.76, 1.32) } else { (0.88, 1.14) };
     let eq_db = if v3_ft { 5.0 } else { 4.0 };
@@ -310,15 +358,19 @@ pub fn run(
         Some(ft_mcfg.do_normalize),
         device,
     )?;
-    let mel_ext = Nvc2MelExtractor::new(audio_cfg.clone(), device)?;
     let spectral = Nvc2SpectralLoss::new_with_mode(&mel_ext, spectral_mode)?;
 
+    let is_spk_param = |name: &str| {
+        name.starts_with("spk_emb.")
+            || name == "baked_timbre_tokens"
+            || name.starts_with("spk_to_tokens.")
+    };
     let params = cfm.parameters();
     let mut spk_params = Vec::new();
     let mut other_params = Vec::new();
     let mut anchor_pairs = Vec::new();
     for (name, tensor) in params {
-        if name.starts_with("spk_emb.") {
+        if is_spk_param(&name) {
             spk_params.push((name, tensor));
         } else {
             if l2sp_weight > 0.0 {
@@ -345,7 +397,7 @@ pub fn run(
 
     ensure!(
         progress(&format!(
-            "NVC2 finetune | audio={train_sec:.1}s steps={chosen_steps} v3_ft={v3_ft} l2sp={l2sp_weight:.2} null_cfg={null_cfg_prob:.2} pitch=+/-{pitch_lim:.0}st deg={degrade_prob:.2} | f0_med={:.1}Hz active_rms={:.4}",
+            "NVC2 finetune | audio={train_sec:.1}s steps={chosen_steps} v3_ft={v3_ft} l2sp={l2sp_weight:.2} null_cfg={null_cfg_prob:.2} pitch=+/-{pitch_lim:.0}st deg={degrade_prob:.2} f0_drop={f0_drop_prob:.2} | f0_med={:.1}Hz active_rms={:.4}",
             dataset.target_f0_median_hz,
             dataset.target_active_rms
         ))
@@ -405,9 +457,11 @@ pub fn run(
 
                 let (f0_86, vuv_86) =
                     align_f0_vuv_to_mel(&f0_100, &vuv_100, target_t, Some(&valid_mel), true)?;
-                let f0_feats = encode_f0_features(&f0_86, &vuv_86, ft_mcfg.f0_harmonics)?;
+                let (f0_in, vuv_in) =
+                    apply_f0_dropout(&f0_86, &vuv_86, f0_drop_prob, &mut rng, 3, 10)?;
+                let f0_feats = encode_f0_features(&f0_in, &vuv_in, ft_mcfg.f0_harmonics)?;
                 let harm_mel = if ft_mcfg.use_harm_comb {
-                    Some(build_harmonic_mel_comb(&f0_86, &vuv_86, &mel_ext)?)
+                    Some(build_harmonic_mel_comb(&f0_in, &vuv_in, &mel_ext)?)
                 } else {
                     None
                 };
@@ -471,11 +525,15 @@ pub fn run(
                 spec_mask = mel_mask.f_logical_and(&null_mask.f_logical_not()?.f_unsqueeze(1)?)?;
                 let v_ref_null = tch::no_grad(|| {
                     amp.run(|| {
-                        let rn_idx = Tensor::f_full(
-                            [null_indices.len() as i64],
-                            ref_null_id,
-                            (Kind::Int64, device),
-                        )?;
+                        let rn_idx = if rcfm.cfg.use_timbre_perceiver {
+                            None
+                        } else {
+                            Some(Tensor::f_full(
+                                [null_indices.len() as i64],
+                                ref_null_id,
+                                (Kind::Int64, device),
+                            )?)
+                        };
                         let hm_sub = harm_mel
                             .as_ref()
                             .map(|h| h.f_index_select(0, &idx_t))
@@ -486,7 +544,7 @@ pub fn run(
                             &c_512.f_index_select(0, &idx_t)?,
                             &f0_feats.f_index_select(0, &idx_t)?,
                             &rms_norm.f_index_select(0, &idx_t)?,
-                            Some(&rn_idx),
+                            rn_idx.as_ref(),
                             hm_sub.as_ref(),
                             Some(&mel_mask.f_index_select(0, &idx_t)?),
                         )
@@ -540,7 +598,7 @@ pub fn run(
         let mut spk_grads = Vec::new();
         let mut other_grads = Vec::new();
         for ((name, _), g) in all_params.iter().zip(grads) {
-            if name.starts_with("spk_emb.") {
+            if is_spk_param(name) {
                 spk_grads.push(g);
             } else {
                 other_grads.push(g);

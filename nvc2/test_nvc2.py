@@ -31,12 +31,13 @@ from .mel import BigVGANMelExtractor, build_harmonic_mel_comb, extract_log_rms_8
 from .model import Nvc2Cfm
 from .perturb import (
     gpu_acoustic_degrade,
+    gpu_formant_preserving_pitch_shift,
     gpu_pitch_shift,
     gpu_timbre_perturb,
     praat_psola_pitch_shift,
     praat_psola_pitch_shift_batch,
 )
-from .pitch import encode_f0_features
+from .pitch import align_f0_vuv_to_mel, apply_f0_dropout, encode_f0_features
 from .retrieval import ArtistIndex, build_index
 from .validation import check_catastrophic
 from .vocoder import decode_pc_nsf_context_trim, interp_f0_uv, load_pc_nsf_hifigan_fp32
@@ -46,7 +47,11 @@ class Nvc2Tests(unittest.TestCase):
     def setUp(self) -> None:
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.assets_dir = Path("assets")
-        self.vocoder_dir = Path("vocoders/pc_nsf_hifigan_2025")
+        self.vocoder_dir = (
+            Path("vocoders/pc_nsf_hifigan_2025")
+            if Path("vocoders/pc_nsf_hifigan_2025").is_dir()
+            else Path("assets/vocoders/pc_nsf_hifigan_2025")
+        )
 
     def test_mel_extractor_openvpi_parity_and_roundtrip(self) -> None:
         wav2mel_path = Path("vocoders/SingingVocoders/utils/wav2mel.py")
@@ -87,11 +92,21 @@ class Nvc2Tests(unittest.TestCase):
         z = torch.zeros((2, 32), device=self.device)
         self.assertEqual(float(interp_f0_uv(z).abs().max().item()), 0.0)
 
-        f0_mix = torch.tensor([[0.0, 200.0, 0.0, 0.0, 400.0, 0.0]], device=self.device)
-        f0_int = interp_f0_uv(f0_mix)
-        self.assertTrue(bool((f0_int > 150.0).all()))
-        self.assertAlmostEqual(float(f0_int[0, 0].item()), 200.0, places=3)
-        self.assertAlmostEqual(float(f0_int[0, 2].item()), 200.0 * (2.0 ** (1.0 / 3.0)), places=2)
+        f0_mix = torch.tensor([[0.0, 200.0, 0.0, 0.0, 400.0, 0.0, 0.0, 0.0, 250.0, 0.0]], device=self.device)
+        f0_raw0 = interp_f0_uv(f0_mix)
+        self.assertTrue(torch.equal(f0_raw0, f0_mix))
+
+        f0_short2 = interp_f0_uv(f0_mix, max_uv_interp_frames=2)
+        self.assertEqual(float(f0_short2[0, 0].item()), 0.0)
+        self.assertAlmostEqual(float(f0_short2[0, 2].item()), 200.0 * (2.0 ** (1.0 / 3.0)), places=2)
+        self.assertAlmostEqual(float(f0_short2[0, 3].item()), 200.0 * (2.0 ** (2.0 / 3.0)), places=2)
+        self.assertEqual(float(f0_short2[0, 5:8].abs().max().item()), 0.0)
+        self.assertEqual(float(f0_short2[0, 9].item()), 0.0)
+
+        f0_full = interp_f0_uv(f0_mix, max_uv_interp_frames=-1)
+        self.assertTrue(bool((f0_full > 150.0).all()))
+        self.assertAlmostEqual(float(f0_full[0, 0].item()), 200.0, places=3)
+        self.assertAlmostEqual(float(f0_full[0, 2].item()), 200.0 * (2.0 ** (1.0 / 3.0)), places=2)
 
         voc = load_pc_nsf_hifigan_fp32(self.vocoder_dir, self.device)
         mel_ext = BigVGANMelExtractor(AudioConfig()).to(self.device)
@@ -110,6 +125,21 @@ class Nvc2Tests(unittest.TestCase):
         y_long = decode_pc_nsf_context_trim(voc, long_m, long_f0)
         self.assertEqual(len(y_long), long_T * 512)
         self.assertTrue(bool(np.isfinite(y_long).all()))
+
+        # Verify phase continuity across 6s chunk boundary (517 frames) on sustained harmonic tone
+        t_v = torch.arange(long_T * 512, device=self.device, dtype=torch.float32) / 44_100.0
+        tone = sum((0.3 / k) * torch.sin(2.0 * math.pi * 180.0 * k * t_v) for k in range(1, 10)).unsqueeze(0)
+        mel_tone = mel_ext(tone).squeeze(0)
+        f0_const = torch.full((mel_tone.shape[-1],), 180.0, device=self.device)
+        with torch.no_grad():
+            y_single = voc(mel_tone.unsqueeze(0), f0_const.unsqueeze(0)).squeeze().cpu().numpy()
+        y_trim = decode_pc_nsf_context_trim(voc, mel_tone, f0_const, core_sec=6.0, ctx_frames=16, xfade_ms=15.0)
+        b_samp = round(6.0 * 44_100 / 512) * 512
+        # Check waveform correlation across the 6s crossfade zone [b_samp-512 .. b_samp+1024]
+        seg_s = y_single[b_samp - 512 : b_samp + 1024]
+        seg_t = y_trim[b_samp - 512 : b_samp + 1024]
+        corr = float(np.dot(seg_s, seg_t) / (np.linalg.norm(seg_s) * np.linalg.norm(seg_t) + 1e-9))
+        self.assertGreater(corr, 0.98, f"vocoder boundary phase mismatch corr={corr:.4f}")
         del voc
 
     def test_quiet_pause_no_gain_jitter(self) -> None:
@@ -135,6 +165,15 @@ class Nvc2Tests(unittest.TestCase):
         peak_hz = float(mel_ext.mel_centers_hz[peak_idx].item())
         self.assertLess(abs(peak_hz - 220.0), 80.0)
 
+        f0_ramp = torch.tensor([0.0, 100.0, 200.0, 400.0, 0.0], device=self.device)
+        vuv_ramp = torch.tensor([0.0, 0.9, 0.95, 0.9, 0.0], device=self.device)
+        f0_ll, _ = align_f0_vuv_to_mel(f0_ramp, vuv_ramp, 4, centered=True, offset=0.0, mode="loglin")
+        f0_nr, _ = align_f0_vuv_to_mel(f0_ramp, vuv_ramp, 4, centered=True, offset=0.5, mode="nearest")
+        exp_f1 = 2.0 ** (math.log2(100.0) + (512.0 * 100.0 / 44_100.0 - 1.0) * (math.log2(200.0) - math.log2(100.0)))
+        self.assertEqual(float(f0_ll[0].item()), 0.0)
+        self.assertAlmostEqual(float(f0_ll[1].item()), exp_f1, places=2)
+        self.assertAlmostEqual(float(f0_nr[1].item()), 200.0, places=3)
+
     def test_contentvec_l7_early_exit_matches_full_model(self) -> None:
         enc_dir = self.assets_dir / "contentvec"
         if not enc_dir.is_dir():
@@ -155,10 +194,12 @@ class Nvc2Tests(unittest.TestCase):
         self.assertLess(diff, 1e-4, f"L7 early-exit parity mismatch: {diff}")
 
     def test_active_instance_norm_silence_and_active_stats(self) -> None:
+        from .content import _compute_active_mask
         B, T, D = 2, 100, 32
         h = torch.randn((B, T, D), device=self.device) * 3.0 + 2.0
         wav16 = torch.zeros((B, 100 * 320 + 80), device=self.device)
-        wav16[0, : 50 * 320] = 0.1  # active first half only
+        t_act = torch.arange(50 * 320, device=self.device, dtype=torch.float32) / 16_000.0
+        wav16[0, : 50 * 320] = 0.15 * torch.sin(2.0 * math.pi * 440.0 * t_act)  # 440 Hz active first half only
         m50 = torch.ones((B, T), dtype=torch.bool, device=self.device)
         out, act = active_instance_norm(h, wav16, None, m50, rms_db_thr=-45.0)
         self.assertFalse(bool(act[1].any()))
@@ -169,12 +210,20 @@ class Nvc2Tests(unittest.TestCase):
         self.assertLess(float(mean_act), 1e-4)
         self.assertLess(float(std_err), 1e-3)
 
+        # Bandpass act50 must reject DC and 60 Hz 808 sub-bass bleed while accepting 440 Hz voice
+        t_wave = torch.arange(wav16.shape[1], device=self.device, dtype=torch.float32) / 16_000.0
+        wav_dc = torch.full((1, wav16.shape[1]), 0.25, device=self.device)
+        wav_60 = (0.3 * torch.sin(2.0 * math.pi * 60.0 * t_wave)).unsqueeze(0)
+        self.assertFalse(bool(_compute_active_mask(wav_dc, None, m50[:1], rms_db_thr=-45.0).any()))
+        self.assertFalse(bool(_compute_active_mask(wav_60, None, m50[:1], rms_db_thr=-45.0).any()))
+
     def test_active_frame_norm_sustained_vowel_and_chunk_invariance(self) -> None:
         torch.manual_seed(7)
         base_vec = torch.randn((32,), device=self.device) * 2.0 + 1.5
         h_full = base_vec.view(1, 1, 32).expand(1, 100, 32).clone()
         wav_full = torch.zeros((1, 100 * 320 + 80), device=self.device)
-        wav_full[0, : 60 * 320] = 0.15
+        t_wav = torch.arange(60 * 320, device=self.device, dtype=torch.float32) / 16_000.0
+        wav_full[0, : 60 * 320] = 0.2 * torch.sin(2.0 * math.pi * 440.0 * t_wav)
         m_full = torch.ones((1, 100), dtype=torch.bool, device=self.device)
 
         # Verify time-axis InstanceNorm collapses constant vowel frames while active_frame_norm preserves them
@@ -376,6 +425,28 @@ class Nvc2Tests(unittest.TestCase):
         mixed = ai.mix(x, 0.5, act_mask=act)
         self.assertEqual(float(mixed[:, 5:].abs().max().item()), 0.0)
 
+    def test_artist_index_protect_and_ood_gate(self) -> None:
+        torch.manual_seed(29)
+        bank = torch.randn((16, 32), device=self.device)
+        bank[0].zero_()
+        bank[0, 0] = 8.0
+        ai = ArtistIndex(bank, 32, self.device)
+
+        q0 = bank[0].clone()
+        q1 = bank[0].clone() + 0.25 * bank[1]
+        q2 = -bank[0].clone()
+        q = torch.stack([q0, q1, q2], dim=0).unsqueeze(0)
+        act = torch.ones((1, 3), dtype=torch.bool, device=self.device)
+        vuv = torch.tensor([[1.0, 0.0, 1.0]], device=self.device)
+
+        out_p1 = ai.mix(q, 0.8, act_mask=act, vuv_mask=vuv, protect=1.0, ood_sim_lo=0.45, ood_sim_hi=0.62)
+        out_p8 = ai.mix(q, 0.8, act_mask=act, vuv_mask=vuv, protect=0.8, ood_sim_lo=0.45, ood_sim_hi=0.62)
+        self.assertLess(float((out_p1[0, 1] - q[0, 1]).abs().max().item()), 1e-5)
+        self.assertGreater(float((out_p8[0, 1] - q[0, 1]).abs().max().item()), 1e-3)
+        self.assertLess(float((out_p8[0, 2] - q[0, 2]).abs().max().item()), 1e-5)
+        cos_f0 = float(torch.nn.functional.cosine_similarity(out_p8[0, 0], bank[0], dim=0).item())
+        self.assertGreater(cos_f0, 0.90)
+
     def test_check_catastrophic_anti_collapse_guards(self) -> None:
         healthy = {"val_seen_l1": 0.27, "silence_db": -103.5, "z_erank": 120.0, "phonetic_margin_cross": 0.93}
         self.assertIsNone(check_catastrophic(healthy, 4000))
@@ -495,10 +566,32 @@ class Nvc2Tests(unittest.TestCase):
             peak_hz = float(spec.argmax().item())
             self.assertLess(abs(peak_hz - 200.0 * exp_ratio), 12.0)
 
-        out_deg = gpu_acoustic_degrade(wav, valid)
-        self.assertEqual(out_deg.shape, (B, N))
+        wav8 = torch.cat([wav[:1], wav[:1]], dim=0)[:8]
+        if wav8.shape[0] < 8:
+            wav8 = wav[:1].repeat(8, 1)
+        valid8 = torch.full((8,), N // 2, device=self.device, dtype=torch.long)
+        wav8[:, N // 2 :] = 0.0
+        kinds8 = torch.arange(8, device=self.device, dtype=torch.long)
+        out_deg = gpu_acoustic_degrade(wav8, valid8, kinds=kinds8)
+        self.assertEqual(out_deg.shape, (8, N))
         self.assertTrue(bool(torch.isfinite(out_deg).all()))
-        self.assertEqual(float(out_deg[-1, N // 2 :].abs().max().item()), 0.0)
+        self.assertEqual(float(out_deg[:, N // 2 :].abs().max().item()), 0.0)
+        for k in range(8):
+            diff_k = float((out_deg[k, : N // 2] - wav8[k, : N // 2]).abs().mean().item())
+            self.assertGreater(diff_k, 1e-4, f"Degrade mode {k} barely altered signal: {diff_k}")
+
+        f0_in = torch.full((4, 60), 220.0, device=self.device)
+        vuv_in = torch.ones((4, 60), device=self.device)
+        f0_keep, vuv_keep = apply_f0_dropout(f0_in, vuv_in, prob=0.0)
+        self.assertTrue(torch.equal(f0_keep, f0_in))
+        self.assertTrue(torch.equal(vuv_keep, vuv_in))
+        f0_drop, vuv_drop = apply_f0_dropout(f0_in, vuv_in, prob=1.0, min_span=3, max_span=10)
+        self.assertTrue(torch.all(f0_in == 220.0))  # input must remain unmutated
+        for r in range(4):
+            zero_cnt = int((f0_drop[r] == 0.0).sum().item())
+            self.assertGreaterEqual(zero_cnt, 3)
+            self.assertLessEqual(zero_cnt, 20)
+            self.assertTrue(torch.equal(f0_drop[r] == 0.0, vuv_drop[r] == 0.0))
 
         out_full = gpu_timbre_perturb(wav, valid, pitch_shift_range=(-6.0, 6.0), degrade_prob=0.5)
         self.assertEqual(out_full.shape, (B, N))
@@ -507,6 +600,47 @@ class Nvc2Tests(unittest.TestCase):
         mask_half = torch.arange(B, device=self.device) < (B // 2)
         out_masked = gpu_timbre_perturb(wav, valid, apply_mask=mask_half, pitch_shift_range=(-6.0, 6.0), degrade_prob=1.0)
         self.assertTrue(torch.equal(out_masked[~mask_half], wav[~mask_half]))
+
+    def test_gpu_formant_preserving_pitch_shift_vowel_formants(self) -> None:
+        from .perturb import _log_mag_envelope
+
+        n = 16_000
+        sr = 16_000.0
+        t = torch.arange(n, device=self.device, dtype=torch.float32) / sr
+        f0 = 150.0
+        formants = [(700.0, 90.0, 1.0), (1200.0, 120.0, 0.75), (2600.0, 180.0, 0.45)]
+        vowel = torch.zeros_like(t)
+        for k in range(1, 50):
+            fk = f0 * k
+            h_env = 1.0 / (k ** 0.7)
+            tf = sum(w / (1.0 + ((fk - cf) / bw) ** 2) for cf, bw, w in formants) + 0.03
+            vowel = vowel + (h_env * tf) * torch.sin(2.0 * math.pi * fk * t)
+        vowel = vowel * (0.15 / float(vowel.square().mean().sqrt().item()))
+        wav = vowel.unsqueeze(0).repeat(2, 1)
+        shifts = torch.tensor([5.0, 0.0], device=self.device)
+
+        raw = gpu_pitch_shift(wav, shifts)
+        fp = gpu_formant_preserving_pitch_shift(wav, shifts)
+        self.assertTrue(torch.equal(fp[1], wav[1]))
+
+        # F0 shifted +5 st (~200 Hz)
+        seg_fp = fp[0, 2000:14000]
+        freqs = torch.fft.rfftfreq(len(seg_fp), d=1.0 / sr, device=self.device)
+        spec_lo = torch.fft.rfft(seg_fp).abs()
+        mask_lo = (freqs >= 120.0) & (freqs <= 260.0)
+        peak_hz = float(freqs[mask_lo][spec_lo[mask_lo].argmax()].item())
+        self.assertLess(abs(peak_hz - 150.0 * (2.0 ** (5.0 / 12.0))), 12.0)
+
+        # Formant envelope error strictly < 0.5 * raw gpu_pitch_shift error
+        win = torch.hann_window(512, device=self.device)
+        def smooth_env(sig: torch.Tensor) -> torch.Tensor:
+            lm = torch.log(torch.stft(sig.unsqueeze(0), 512, 128, 512, win, center=True, return_complex=True).abs().clamp_min(1e-6))
+            return _log_mag_envelope(lm)[0, 4:145, 16:-16].mean(dim=-1)
+
+        e_orig = smooth_env(wav[0])
+        err_raw = float((smooth_env(raw[0]) - e_orig).abs().mean().item())
+        err_fp = float((smooth_env(fp[0]) - e_orig).abs().mean().item())
+        self.assertLess(err_fp, 0.5 * err_raw, f"err_fp={err_fp:.4f} vs err_raw={err_raw:.4f}")
 
     def test_v3_spectral_loss_band_and_whisper_guard(self) -> None:
         acfg = AudioConfig()
@@ -791,9 +925,45 @@ class Nvc2Tests(unittest.TestCase):
                 self.assertEqual(tuple(aitem["wav_16_ps"].shape), (target_16_len,))
                 self.assertGreater(float((aitem["wav_16_ps"] - aitem["wav_16"]).abs().max().item()), 1e-3)
 
-    def test_init_from_freeze_bottleneck_preserves_bn_and_updates_cfm(self) -> None:
+    def _write_tiny_pilot_fixture(self, pilot_dir: Path, acfg: AudioConfig) -> None:
+        import io
         import json
         import soundfile as sf
+
+        (pilot_dir / "shards").mkdir(parents=True)
+        (pilot_dir / "prosody").mkdir(parents=True)
+        n_samp = 4 * acfg.sr
+        t = np.arange(n_samp, dtype=np.float32) / float(acfg.sr)
+        wav_a = (0.2 * np.sin(2.0 * np.pi * 220.0 * t)).astype(np.float32)
+        wav_b = (0.2 * np.sin(2.0 * np.pi * 330.0 * t)).astype(np.float32)
+
+        with open(pilot_dir / "shards" / "s0.bin", "wb") as f:
+            ranges = []
+            for wav in (wav_a, wav_b):
+                buf = io.BytesIO()
+                sf.write(buf, wav, acfg.sr, format="FLAC")
+                raw = buf.getvalue()
+                off = f.tell()
+                f.write(raw)
+                ranges.append((off, len(raw)))
+        n_f0 = int(round((n_samp / float(acfg.sr)) * 100.0)) + 10
+        torch.save([
+            (np.full(n_f0, 220.0, dtype=np.float32), np.full(n_f0, 255, dtype=np.uint8)),
+            (np.full(n_f0, 330.0, dtype=np.float32), np.full(n_f0, 255, dtype=np.uint8)),
+        ], pilot_dir / "prosody" / "s0.pt")
+        meta = {
+            "num_speakers": 2,
+            "speaker_ids": ["spk0", "spk1"],
+            "clips": [
+                {"clip_idx": 0, "speaker": "spk0", "local_sid": 0, "split": "train", "group": "singing", "shard_name": "s0.bin", "offset": ranges[0][0], "nbytes": ranges[0][1], "n_samples": n_samp},
+                {"clip_idx": 1, "speaker": "spk1", "local_sid": 1, "split": "train", "group": "speech_multi", "shard_name": "s0.bin", "offset": ranges[1][0], "nbytes": ranges[1][1], "n_samples": n_samp},
+                {"clip_idx": 0, "speaker": "spk0", "local_sid": 0, "split": "val_seen", "group": "singing", "shard_name": "s0.bin", "offset": ranges[0][0], "nbytes": ranges[0][1], "n_samples": n_samp},
+                {"clip_idx": 1, "speaker": "spk1", "local_sid": -1, "split": "val_unseen", "group": "speech_multi", "shard_name": "s0.bin", "offset": ranges[1][0], "nbytes": ranges[1][1], "n_samples": n_samp},
+            ],
+        }
+        (pilot_dir / "pilot_index.json").write_text(json.dumps(meta))
+
+    def test_init_from_freeze_bottleneck_preserves_bn_and_updates_cfm(self) -> None:
         from dataclasses import asdict
         from .train import main as train_main
 
@@ -814,41 +984,11 @@ class Nvc2Tests(unittest.TestCase):
             use_cond_film=False,
             grad_checkpoint=False,
         )
-        n_samp = 4 * acfg.sr
-        t = np.arange(n_samp, dtype=np.float32) / float(acfg.sr)
-        wav_a = (0.2 * np.sin(2.0 * np.pi * 220.0 * t)).astype(np.float32)
-        wav_b = (0.2 * np.sin(2.0 * np.pi * 330.0 * t)).astype(np.float32)
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             pilot_dir = root / "pilot"
-            (pilot_dir / "shards").mkdir(parents=True)
-            (pilot_dir / "prosody").mkdir(parents=True)
-
-            with open(pilot_dir / "shards" / "s0.bin", "wb") as f:
-                ranges = []
-                for wav in (wav_a, wav_b):
-                    import io
-                    buf = io.BytesIO()
-                    sf.write(buf, wav, acfg.sr, format="FLAC")
-                    raw = buf.getvalue()
-                    off = f.tell()
-                    f.write(raw)
-                    ranges.append((off, len(raw)))
-            n_f0 = int(round((n_samp / float(acfg.sr)) * 100.0)) + 10
-            torch.save([
-                (np.full(n_f0, 220.0, dtype=np.float32), np.full(n_f0, 255, dtype=np.uint8)),
-                (np.full(n_f0, 330.0, dtype=np.float32), np.full(n_f0, 255, dtype=np.uint8)),
-            ], pilot_dir / "prosody" / "s0.pt")
-
-            clips = [
-                {"clip_idx": 0, "speaker": "spk0", "local_sid": 0, "split": "train", "group": "singing", "shard_name": "s0.bin", "offset": ranges[0][0], "nbytes": ranges[0][1], "n_samples": n_samp},
-                {"clip_idx": 1, "speaker": "spk1", "local_sid": 1, "split": "train", "group": "speech_multi", "shard_name": "s0.bin", "offset": ranges[1][0], "nbytes": ranges[1][1], "n_samples": n_samp},
-                {"clip_idx": 0, "speaker": "spk0", "local_sid": 0, "split": "val_seen", "group": "singing", "shard_name": "s0.bin", "offset": ranges[0][0], "nbytes": ranges[0][1], "n_samples": n_samp},
-                {"clip_idx": 1, "speaker": "spk1", "local_sid": -1, "split": "val_unseen", "group": "speech_multi", "shard_name": "s0.bin", "offset": ranges[1][0], "nbytes": ranges[1][1], "n_samples": n_samp},
-            ]
-            meta = {"num_speakers": 2, "speaker_ids": ["spk0", "spk1"], "clips": clips}
-            (pilot_dir / "pilot_index.json").write_text(json.dumps(meta))
+            self._write_tiny_pilot_fixture(pilot_dir, acfg)
 
             init_bn = InvBottleneck(in_dim=mcfg.content_in_dim, bottleneck_dim=mcfg.bottleneck_dim, out_dim=mcfg.content_dim, use_bn=mcfg.use_bn_bottleneck)
             init_cfm = Nvc2Cfm(mcfg)
@@ -909,6 +1049,451 @@ class Nvc2Tests(unittest.TestCase):
             finally:
                 torch.set_float32_matmul_precision(prev_prec)
                 torch.backends.cudnn.benchmark = prev_bench
+
+    def test_plan_content_windows_and_cfm_initial_noise_determinism(self) -> None:
+        from .infer import CONTENT_STRIDE_SAMPLES_16K, CONTENT_WIN_SAMPLES_16K, plan_content_windows
+
+        for n_short in (400, 200_000, CONTENT_WIN_SAMPLES_16K, CONTENT_WIN_SAMPLES_16K + 319):
+            self.assertEqual(plan_content_windows(n_short), [(0, n_short)])
+
+        for n_long in (CONTENT_WIN_SAMPLES_16K + 320, 736_100, 1_200_000):
+            wins = plan_content_windows(n_long)
+            self.assertGreaterEqual(len(wins), 2)
+            t50_full = (n_long - 400) // 320 + 1
+            prev_s = -1
+            covered_end = 0
+            for idx, (s, e) in enumerate(wins):
+                self.assertEqual(s % 320, 0)
+                self.assertGreater(s if idx > 0 else 1, prev_s)
+                self.assertGreaterEqual(e - s, CONTENT_WIN_SAMPLES_16K)
+                f_off = s // 320
+                t_w = (e - s - 400) // 320 + 1
+                self.assertLessEqual(f_off, covered_end)
+                covered_end = max(covered_end, f_off + t_w)
+                if idx + 1 < len(wins):
+                    self.assertLessEqual(s + CONTENT_STRIDE_SAMPLES_16K, wins[idx + 1][0] + CONTENT_STRIDE_SAMPLES_16K)
+                prev_s = s
+            self.assertEqual(wins[-1][1], n_long)
+            self.assertEqual(covered_end, t50_full)
+
+        mcfg = ModelConfig(
+            num_speakers=4, model_dim=64, dit_layers=2, num_heads=4,
+            ffn_hidden=128, convnext_layers=1, adaln_bottleneck=32,
+        )
+        cfm = Nvc2Cfm(mcfg).to(self.device).eval()
+        B, T = 1, 16
+        content = torch.randn((B, T, mcfg.content_dim), device=self.device)
+        f0_feats = torch.randn((B, T, 3 + 2 * mcfg.f0_harmonics), device=self.device)
+        rms = torch.randn((B, T), device=self.device)
+        spk = torch.zeros((B,), device=self.device, dtype=torch.long)
+        mask = torch.ones((B, T), device=self.device, dtype=torch.bool)
+        mask[:, -2:] = False
+        noise = torch.randn((B, mcfg.n_mels, T), device=self.device)
+        noise_orig = noise.clone()
+
+        out_a = cfm.sample(content, f0_feats, rms, spk, mask=mask, steps=2, seed=1, temperature=0.7, initial_noise=noise)
+        out_b = cfm.sample(content, f0_feats, rms, spk, mask=mask, steps=2, seed=999, temperature=0.7, initial_noise=noise)
+        self.assertTrue(torch.equal(noise, noise_orig))
+        self.assertLess((out_a - out_b).abs().max().item(), 1e-6)
+
+        with self.assertRaises(ValueError):
+            cfm.sample(content, f0_feats, rms, spk, steps=2, initial_noise=torch.zeros((B, mcfg.n_mels, T + 1), device=self.device))
+
+    def test_train_stop_step_resume_and_encoder_do_normalize_auto(self) -> None:
+        import json
+        import os
+        from .train import main as train_main
+
+        assets_dir = self.assets_dir if (self.assets_dir / "contentvec").is_dir() else Path("/home/kanoyo/rvc_cfm_work/assets")
+        vocoder_dir = self.vocoder_dir if self.vocoder_dir.is_dir() else Path("/home/kanoyo/rvc_cfm_work/vocoders/pc_nsf_hifigan_2025")
+        if not (assets_dir / "contentvec").is_dir() or not vocoder_dir.is_dir():
+            self.skipTest("Missing contentvec or pc_nsf_hifigan_2025 assets")
+
+        acfg = AudioConfig()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pilot_dir = root / "pilot"
+            self._write_tiny_pilot_fixture(pilot_dir, acfg)
+
+            fake_assets = root / "assets"
+            enc_dir = fake_assets / "custom_hubert"
+            enc_dir.mkdir(parents=True)
+            src_enc_dir = (assets_dir / "contentvec").resolve()
+            for fname in os.listdir(src_enc_dir):
+                os.symlink(src_enc_dir / fname, enc_dir / fname)
+            (enc_dir / "preprocessor_config.json").write_text(json.dumps({"do_normalize": True}))
+
+            out_dir = root / "out"
+            common_args = [
+                "--pilot-dir", str(pilot_dir),
+                "--assets-dir", str(fake_assets),
+                "--vocoder-dir", str(vocoder_dir),
+                "--out-dir", str(out_dir),
+                "--encoder", "custom_hubert",
+                "--encoder-layer", "9",
+                "--do-normalize", "auto",
+                "--content-norm", "frame_ln",
+                "--max-steps", "4",
+                "--batch-size", "2",
+                "--grad-accum", "1",
+                "--lr", "1e-3",
+                "--min-lr", "1e-3",
+                "--warmup-steps", "1",
+                "--val-every", "4",
+                "--save-every", "4",
+                "--num-workers", "0",
+                "--model-dim", "128",
+                "--dit-layers", "2",
+                "--num-heads", "4",
+                "--ffn-hidden", "256",
+                "--convnext-layers", "1",
+                "--spectral-mode", "v25",
+                "--sampler", "hierarchical",
+                "--degrade-prob", "0.35",
+                "--f0-drop-prob", "0.10",
+            ]
+            prev_prec = torch.get_float32_matmul_precision()
+            prev_bench = torch.backends.cudnn.benchmark
+            try:
+                train_main(common_args + ["--stop-step", "2"])
+                self.assertTrue((out_dir / "ckpt_00002.pt").is_file())
+                self.assertFalse((out_dir / "ckpt_00004.pt").is_file())
+                c2 = torch.load(str(out_dir / "ckpt_00002.pt"), map_location="cpu", weights_only=False)
+                self.assertEqual(c2["step"], 2)
+                self.assertEqual(c2["model_cfg"]["encoder_name"], "custom_hubert")
+                self.assertEqual(c2["model_cfg"]["encoder_layer"], 9)
+                self.assertTrue(c2["model_cfg"]["do_normalize"])
+                self.assertEqual(c2["model_cfg"]["content_norm"], "frame_ln")
+
+                # Resume without --stop-step must accept identical signature and finish step 4
+                train_main(common_args + ["--resume", str(out_dir / "training.pt")])
+                self.assertTrue((out_dir / "ckpt_00004.pt").is_file())
+                c4 = torch.load(str(out_dir / "ckpt_00004.pt"), map_location="cpu", weights_only=False)
+                self.assertEqual(c4["step"], 4)
+            finally:
+                torch.set_float32_matmul_precision(prev_prec)
+                torch.backends.cudnn.benchmark = prev_bench
+
+    def test_parse_group_weights_and_sampler_override(self) -> None:
+        from nvc2.dataset import HierarchicalGroupSampler
+        from nvc2.train import _parse_group_weights
+
+        self.assertIsNone(_parse_group_weights(None))
+        self.assertIsNone(_parse_group_weights("   "))
+        parsed = _parse_group_weights("singing=0.38, russian=0.20, expressive=0.20, speech_multi=0.18, singing_extreme=0.04")
+        self.assertEqual(
+            parsed,
+            {"singing": 0.38, "russian": 0.20, "expressive": 0.20, "speech_multi": 0.18, "singing_extreme": 0.04},
+        )
+        for bad in ("singing", "singing=0", "singing=-1", "singing=nan", "singing=inf", "=0.5"):
+            with self.assertRaises(ValueError):
+                _parse_group_weights(bad)
+
+        rows = []
+        sid = 0
+        for grp in ("singing", "russian", "speech_multi"):
+            for _ in range(10):
+                rows.append({"local_sid": sid, "group": grp})
+                sid += 1
+        s_def = HierarchicalGroupSampler(rows, power=0.35, num_samples=1000, seed=7)
+        s_ru = HierarchicalGroupSampler(rows, group_weights={"singing": 0.2, "russian": 0.7, "speech_multi": 0.1}, power=0.35, num_samples=1000, seed=7)
+
+        def group_mass(sampler):
+            out = {}
+            for r, p in zip(rows, sampler.probs):
+                out[r["group"]] = out.get(r["group"], 0.0) + float(p)
+            return out
+
+        m_def = group_mass(s_def)
+        m_ru = group_mass(s_ru)
+        self.assertAlmostEqual(m_ru["russian"], 0.7, places=5)
+        self.assertAlmostEqual(m_ru["singing"], 0.2, places=5)
+        self.assertAlmostEqual(m_ru["speech_multi"], 0.1, places=5)
+        self.assertGreater(m_ru["russian"], m_def["russian"] * 4.0)
+
+    def test_finetune_medoid_spk_init_avoids_rmsnorm_ood(self) -> None:
+        from dataclasses import asdict
+        from .finetune import load_pretrained_for_finetune
+
+        torch.manual_seed(17)
+        audio_cfg = AudioConfig()
+        mcfg = ModelConfig(
+            content_in_dim=32,
+            bottleneck_dim=16,
+            content_dim=32,
+            f0_embed_dim=16,
+            rms_embed_dim=8,
+            model_dim=32,
+            num_heads=4,
+            convnext_layers=1,
+            dit_layers=2,
+            ffn_hidden=64,
+            adaln_bottleneck=16,
+            n_mels=16,
+            num_speakers=8,
+            use_cond_film=True,
+        )
+        bn = InvBottleneck(
+            in_dim=mcfg.content_in_dim,
+            bottleneck_dim=mcfg.bottleneck_dim,
+            out_dim=mcfg.content_dim,
+            use_bn=mcfg.use_bn_bottleneck,
+        )
+        cfm = Nvc2Cfm(mcfg)
+        with torch.no_grad():
+            # Create a shared mean direction amplified by spk_proj so RMSNorm(mean(spk)) explodes OOD.
+            mu = torch.zeros(mcfg.model_dim)
+            mu[0] = 0.08
+            eps = torch.randn(mcfg.num_speakers, mcfg.model_dim) * 0.25
+            eps[:, 0] = eps[:, 0].clamp(-0.02, 0.02)
+            # Make one speaker lie closer to the projected mean (the exact medoid).
+            eps[3] = 0.0
+            real_spk = mu.unsqueeze(0) + eps
+            null_spk = torch.randn(1, mcfg.model_dim) * 0.2
+            cfm.spk_emb.weight.copy_(torch.cat([real_spk, null_spk], dim=0))
+            cfm.spk_proj[0].weight.fill_(1.0)
+            proj_w = torch.eye(mcfg.model_dim) * 0.5
+            proj_w[0, 0] = 6.0
+            cfm.spk_proj[1].weight.copy_(proj_w)
+            cfm.spk_proj[1].bias.zero_()
+
+            h_real = cfm.spk_proj(cfm._norm_spk_vec(real_spk))
+            expected_medoid = int((h_real - h_real.mean(dim=0, keepdim=True)).norm(dim=1).argmin().item())
+            bad_mean_raw = real_spk.mean(dim=0, keepdim=True)
+            bad_mean = bad_mean_raw * (real_spk.norm(dim=1).mean() / bad_mean_raw.norm().clamp_min(1e-6))
+            h_bad = cfm.spk_proj(cfm._norm_spk_vec(bad_mean))
+
+        with tempfile.TemporaryDirectory() as td:
+            ckpt_path = Path(td) / "pretrain.pt"
+            atomic_save(
+                {
+                    "step": 100,
+                    "audio_cfg": asdict(audio_cfg),
+                    "model_cfg": asdict(mcfg),
+                    "bottleneck": bn.state_dict(),
+                    "cfm": cfm.state_dict(),
+                },
+                ckpt_path,
+            )
+            _, ft_mcfg, _, ft_cfm, _, ref_null_id = load_pretrained_for_finetune(
+                ckpt_path, torch.device("cpu"), grad_checkpoint=False, load_ref_cfm=False,
+            )
+            self.assertEqual(ft_mcfg.num_speakers, 1)
+            self.assertEqual(ref_null_id, mcfg.num_speakers)
+            with torch.no_grad():
+                self.assertTrue(torch.allclose(ft_cfm.spk_emb.weight[0], real_spk[expected_medoid], atol=1e-6))
+                self.assertTrue(torch.allclose(ft_cfm.spk_emb.weight[1], null_spk[0], atol=1e-6))
+                h_init = ft_cfm.spk_proj(ft_cfm._norm_spk_vec(ft_cfm.spk_emb.weight[0:1]))
+                self.assertLess(float(h_init.norm().item()), float(h_bad.norm().item()) * 0.6)
+                self.assertAlmostEqual(float(h_init.norm().item()), float(h_real[expected_medoid].norm().item()), places=5)
+
+    def test_timbre_perceiver_xattn_decoupled_adaln_and_baked_ft(self) -> None:
+        from dataclasses import asdict
+        from .finetune import load_pretrained_for_finetune
+
+        torch.manual_seed(23)
+        audio_cfg = AudioConfig(n_mels=128)
+        mcfg = ModelConfig(
+            content_in_dim=32,
+            bottleneck_dim=16,
+            content_dim=32,
+            f0_embed_dim=16,
+            rms_embed_dim=8,
+            model_dim=64,
+            num_heads=4,
+            convnext_layers=1,
+            dit_layers=2,
+            ffn_hidden=128,
+            adaln_bottleneck=32,
+            n_mels=128,
+            num_speakers=4,
+            use_decoupled_adaln=True,
+            use_timbre_xattn=True,
+            timbre_tokens=8,
+            use_timbre_perceiver=True,
+        )
+        bn = InvBottleneck(32, 16, 32, use_bn=True)
+        cfm = Nvc2Cfm(mcfg)
+        B, T = 2, 24
+        x_t = torch.randn(B, 128, T)
+        t = torch.tensor([0.25, 0.75])
+        c = torch.randn(B, T, 32)
+        f0_f = torch.randn(B, T, 3 + 2 * mcfg.f0_harmonics)
+        rms = torch.randn(B, T)
+        hm = torch.randn(B, 128, T)
+        mel_ref = torch.randn(B, 128, 30)
+        ref_mask = torch.ones(B, 30, dtype=torch.bool)
+        ref_mask[1, :] = False  # all-silent reference clip must not produce NaN
+        drop = torch.tensor([False, True])
+
+        v = cfm(x_t, t, c, f0_f, rms, None, harm_mel=hm, mel_ref=mel_ref, ref_mask=ref_mask, spk_drop_mask=drop)
+        self.assertEqual(tuple(v.shape), (B, 128, T))
+        self.assertTrue(bool(torch.isfinite(v).all()))
+        v.square().mean().backward()
+        self.assertIsNotNone(cfm.timbre_perceiver.latents.grad)
+        self.assertIsNotNone(cfm.null_timbre_tokens.grad)
+
+        with torch.no_grad():
+            s_std = cfm.sample(c, f0_f, rms, None, harm_mel=hm, steps=2, cfg_scale=0.8, cfg_mode="std", mel_ref=mel_ref, ref_mask=ref_mask, seed=42)
+            s_apg = cfm.sample(c, f0_f, rms, None, harm_mel=hm, steps=2, cfg_scale=1.2, cfg_mode="apg", mel_ref=mel_ref, ref_mask=ref_mask, seed=42)
+            self.assertTrue(bool(torch.isfinite(s_std).all()) and bool(torch.isfinite(s_apg).all()))
+
+        with tempfile.TemporaryDirectory() as td:
+            ckpt_path = Path(td) / "perceiver_pretrain.pt"
+            atomic_save(
+                {
+                    "step": 100,
+                    "audio_cfg": asdict(audio_cfg),
+                    "model_cfg": asdict(mcfg),
+                    "bottleneck": bn.state_dict(),
+                    "cfm": cfm.state_dict(),
+                },
+                ckpt_path,
+            )
+            wav_art = (0.1 * np.random.default_rng(7).standard_normal(audio_cfg.crop_samples * 3)).astype(np.float32)
+            _, ft_mcfg, _, ft_cfm, ref_cfm, _ = load_pretrained_for_finetune(
+                ckpt_path,
+                torch.device("cpu"),
+                load_ref_cfm=True,
+                artist_wav_44=wav_art,
+                artist_active_starts=[0, audio_cfg.crop_samples],
+            )
+            self.assertTrue(ft_mcfg.use_baked_timbre_tokens)
+            self.assertFalse(ft_mcfg.use_timbre_perceiver)
+            self.assertEqual(tuple(ft_cfm.baked_timbre_tokens.shape), (2, 8, 64))
+            v_ft = ft_cfm(x_t, t, c, f0_f, rms, torch.tensor([0, 1]), harm_mel=hm)
+            v_ref = ref_cfm(x_t.bfloat16(), t, c.bfloat16(), f0_f.bfloat16(), rms.bfloat16(), None, harm_mel=hm.bfloat16())
+            self.assertTrue(bool(torch.isfinite(v_ft).all()) and bool(torch.isfinite(v_ref).all()))
+
+        # Verify scaled_schedules caps GRL/inv ramp at 600..3000 on 100k-120k runs
+        tc120 = TrainConfig(max_steps=120_000).scaled_schedules()
+        self.assertEqual(tc120.grl_start_step, 600)
+        self.assertEqual(tc120.grl_end_step, 3000)
+        self.assertEqual(tc120.inv_start_step, 600)
+        self.assertEqual(tc120.inv_end_step, 3000)
+        # Verify anti-collapse guards trigger on all V3 failure signatures (calibrated on real checkpoints)
+        self.assertIsNone(check_catastrophic({"silence_db": -95.0, "dv_cnt": 0.11}, step=4000))
+        self.assertIsNotNone(check_catastrophic({"silence_db": -95.0, "dv_cnt": 0.06}, step=8000))
+        self.assertIsNotNone(check_catastrophic({"silence_db": -95.0, "dv_cnt": 0.25, "dv_spk": 0.01}, step=8000))
+        self.assertIsNotNone(check_catastrophic({"silence_db": -95.0, "dv_cnt": 0.25, "dv_cfg": 0.02}, step=8000))
+        self.assertIsNotNone(check_catastrophic({"silence_db": -95.0, "dv_cnt": 0.25, "spk_std": 0.02}, step=8000))
+        self.assertIsNone(
+            check_catastrophic(
+                {"silence_db": -95.0, "dv_cnt": 0.18, "dv_spk": 0.08, "dv_cfg": 0.09, "spk_std": 0.35},
+                step=8000,
+            )
+        )
+        # Verify train.py rejects legacy unsafe V3 flags unless explicitly overridden
+        from .train import main as train_main
+        with self.assertRaises(ValueError):
+            train_main(["--pilot-dir", "/tmp", "--assets-dir", "/tmp", "--vocoder-dir", "/tmp", "--out-dir", "/tmp", "--cond-film"])
+        with self.assertRaises(ValueError):
+            train_main(["--pilot-dir", "/tmp", "--assets-dir", "/tmp", "--vocoder-dir", "/tmp", "--out-dir", "/tmp", "--degrade-prob", "0.25"])
+
+    def test_build_dataset_v6_assemble_and_colab_sync(self) -> None:
+        import io
+        import json
+        import soundfile as sf
+        from .build_dataset_v6 import _ShardWriter, cmd_assemble
+        from .colab_pretrain import _stage_tree, _sync_run_to_drive
+
+        acfg = AudioConfig()
+        sr = acfg.sr
+        n_samp = acfg.crop_samples + sr // 2
+        t = np.arange(n_samp, dtype=np.float32) / float(sr)
+        wav = (0.18 * np.sin(2.0 * math.pi * 220.0 * t)).astype(np.float32)
+        buf = io.BytesIO()
+        sf.write(buf, wav, sr, format="FLAC", subtype="PCM_16")
+        flac_bytes = buf.getvalue()
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ds_dir = root / "ds_v6"
+            (ds_dir / "meta" / "sources").mkdir(parents=True)
+            (ds_dir / "prosody").mkdir(parents=True)
+            writer = _ShardWriter("test_src", ds_dir / "shards", 10_000_000)
+
+            # 6 train/val_seen speakers (enough for 24-clip TransferCheck) + 1 single-clip speaker (must be dropped) + 1 unseen speaker
+            for spk_i in range(6):
+                spk = f"spk_{spk_i:02d}"
+                grp = "singing" if spk_i < 2 else ("russian" if spk_i < 4 else "expressive")
+                for clip_j in range(4):
+                    writer.add(flac_bytes, clip_id=f"{spk}_tr_{clip_j}", speaker=spk, split="train", group=grp, lang="ru", n_samples=n_samp)
+                for clip_j in range(4):
+                    writer.add(flac_bytes, clip_id=f"{spk}_vs_{clip_j}", speaker=spk, split="val_seen", group=grp, lang="ru", n_samples=n_samp)
+            writer.add(flac_bytes, clip_id="lonely_tr_0", speaker="lonely_spk", split="train", group="russian", lang="ru", n_samples=n_samp)
+            writer.add(flac_bytes, clip_id="unseen_0", speaker="unseen_spk", split="val_unseen", group="russian", lang="ru", n_samples=n_samp)
+            rows = writer.finalize()
+
+            with open(ds_dir / "meta" / "sources" / "test_src.jsonl", "w", encoding="utf-8") as f:
+                for r in rows:
+                    f.write(json.dumps(r) + "\n")
+
+            n_f0 = int(round(n_samp * 100.0 / sr))
+            f0 = np.full(n_f0, 220.0, dtype=np.float16)
+            vuv = np.full(n_f0, 255, dtype=np.uint8)
+            pros_map = {int(r["clip_idx"]): (f0, vuv) for r in rows}
+            torch.save(pros_map, str(ds_dir / "prosody" / "v6_test_src_000.pt"))
+
+            import argparse
+            ns = argparse.Namespace(
+                out_dir=ds_dir,
+                ruslan_max_sec=36_000.0,
+                expresso_max_spk_sec=14_400.0,
+                group_weights="singing=0.36,singing_extreme=0.04,russian=0.26,expressive=0.22,speech_multi=0.12",
+                require_balalaika=False,
+            )
+            cmd_assemble(ns)
+            rep = json.loads((ds_dir / "dataset_balanced_v6_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(rep["train_speakers"], 6)
+            self.assertEqual(rep["dropped_lt2_speakers"], 1)
+            self.assertEqual(rep["train_speakers_with_lt2_clips"], 0)
+            self.assertEqual(rep["transfer_check_clips"], 24)
+            self.assertGreaterEqual(rep["return_ref_smoke_clips"], 20)
+
+            # Verify Colab staging and Drive sync helpers
+            stage_dst = root / "stage" / "dataset"
+            _stage_tree(ds_dir, stage_dst, workers=2, label="test_v6")
+            self.assertTrue((stage_dst / "pilot_index.json").is_file())
+            self.assertTrue((stage_dst / "shards" / "v6_test_src_000.bin").is_file())
+
+            local_run = root / "local_run"
+            drive_run = root / "drive_run"
+            local_run.mkdir()
+            (local_run / "train_log.jsonl").write_text('{"step": 1}\n', encoding="utf-8")
+            (local_run / "latest.pt").write_bytes(b"ckpt-bytes")
+            (local_run / "training.pt").write_bytes(b"state-bytes")
+            _sync_run_to_drive(local_run, drive_run)
+            self.assertEqual((drive_run / "latest.pt").read_bytes(), b"ckpt-bytes")
+            self.assertEqual((drive_run / "training.pt").read_bytes(), b"state-bytes")
+            self.assertIn('"step": 1', (drive_run / "train_log.jsonl").read_text(encoding="utf-8"))
+
+    def test_bottleneck_ib_noise_and_gpu_pitch_perturb(self) -> None:
+        torch.manual_seed(7)
+        bn = InvBottleneck(in_dim=768, bottleneck_dim=64, out_dim=512).to(self.device)
+        h = torch.randn((2, 32, 768), device=self.device)
+        m = torch.ones((2, 32), dtype=torch.bool, device=self.device)
+        bn.train()
+        c_clean, _, z_clean = bn(h, m, update_stats=False, noise_std=0.0)
+        c_noisy, _, z_noisy = bn(h, m, update_stats=False, noise_std=0.25)
+        self.assertTrue(torch.allclose(z_clean, z_noisy, atol=1e-6))
+        self.assertGreater(float((c_clean - c_noisy).abs().max().item()), 1e-2)
+        bn.eval()
+        c_eval_a, _, _ = bn(h, m, update_stats=False, noise_std=0.25)
+        c_eval_b, _, _ = bn(h, m, update_stats=False, noise_std=0.0)
+        self.assertTrue(torch.allclose(c_eval_a, c_eval_b, atol=1e-6))
+
+        t = torch.linspace(0, 1.0, 16_000, device=self.device)
+        wav = (0.3 * torch.sin(2.0 * math.pi * 220.0 * t)).unsqueeze(0).repeat(2, 1)
+        out = gpu_timbre_perturb(
+            wav,
+            warp_range=(0.74, 1.35),
+            eq_db_range=8.0,
+            pitch_shift_range=(-7.0, 7.0),
+            pitch_shift_prob=1.0,
+        )
+        self.assertEqual(out.shape, wav.shape)
+        self.assertTrue(torch.isfinite(out).all())
 
 
 if __name__ == "__main__":

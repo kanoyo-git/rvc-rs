@@ -106,22 +106,39 @@ class SineGen(nn.Module):
         self.sampling_rate = samp_rate
         self.voiced_threshold = voiced_threshold
 
-    def _f02sine(self, f0: torch.Tensor, upp: int) -> torch.Tensor:
+    def _f02sine(
+        self,
+        f0: torch.Tensor,
+        upp: int,
+        phase_init: float = 0.0,
+        rand_ini: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         rad = f0 / self.sampling_rate * torch.arange(1, upp + 1, device=f0.device, dtype=f0.dtype)
         rad2 = torch.fmod(rad[..., -1:].float() + 0.5, 1.0) - 0.5
         rad_acc = rad2.cumsum(dim=1).fmod(1.0).to(f0)
         rad = rad + F.pad(rad_acc[:, :-1, :], (0, 0, 1, 0))
+        if abs(phase_init) > 0.0:
+            rad = rad + phase_init
         rad = rad.reshape(f0.shape[0], -1, 1)
         rad = rad * torch.arange(1, self.dim + 1, device=f0.device, dtype=f0.dtype).reshape(1, 1, -1)
-        rand_ini = torch.rand(1, 1, self.dim, device=f0.device, dtype=f0.dtype)
-        rand_ini[..., 0] = 0
-        rad = rad + rand_ini
+        if rand_ini is None:
+            rand_ini_eff = torch.rand(1, 1, self.dim, device=f0.device, dtype=f0.dtype)
+            rand_ini_eff[..., 0] = 0
+        else:
+            rand_ini_eff = rand_ini.to(device=f0.device, dtype=f0.dtype)
+        rad = rad + rand_ini_eff
         return torch.sin(2.0 * math.pi * rad)
 
     @torch.no_grad()
-    def forward(self, f0: torch.Tensor, upp: int) -> torch.Tensor:
+    def forward(
+        self,
+        f0: torch.Tensor,
+        upp: int,
+        phase_init: float = 0.0,
+        rand_ini: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         f0 = f0.unsqueeze(-1)
-        sine_waves = self._f02sine(f0, upp) * self.sine_amp
+        sine_waves = self._f02sine(f0, upp, phase_init=phase_init, rand_ini=rand_ini) * self.sine_amp
         uv = (f0 > self.voiced_threshold).float()
         uv = F.interpolate(uv.transpose(2, 1), scale_factor=upp, mode="nearest").transpose(2, 1)
         noise_amp = uv * self.noise_std + (1.0 - uv) * self.sine_amp / 3.0
@@ -145,8 +162,14 @@ class SourceModuleHnNSF(nn.Module):
         self.l_linear = nn.Linear(harmonic_num + 1, 1)
         self.l_tanh = nn.Tanh()
 
-    def forward(self, x: torch.Tensor, upp: int) -> torch.Tensor:
-        sine_wavs = self.l_sin_gen(x, upp)
+    def forward(
+        self,
+        x: torch.Tensor,
+        upp: int,
+        phase_init: float = 0.0,
+        rand_ini: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        sine_wavs = self.l_sin_gen(x, upp, phase_init=phase_init, rand_ini=rand_ini)
         return self.l_tanh(self.l_linear(sine_wavs))
 
 
@@ -194,7 +217,7 @@ class PcNsfHifiganGenerator(nn.Module):
         self.ups.apply(_init_weights)
         self.conv_post.apply(_init_weights)
 
-    def fastsinegen(self, f0: torch.Tensor) -> torch.Tensor:
+    def fastsinegen(self, f0: torch.Tensor, phase_init: float = 0.0) -> torch.Tensor:
         n = torch.arange(1, self.upp + 1, device=f0.device, dtype=f0.dtype)
         s0 = f0.unsqueeze(-1) / self.source_sr
         ds0 = F.pad(s0[:, 1:, :] - s0[:, :-1, :], (0, 0, 0, 1))
@@ -202,11 +225,22 @@ class PcNsfHifiganGenerator(nn.Module):
         rad2 = torch.fmod(rad[..., -1:].float() + 0.5, 1.0) - 0.5
         rad_acc = rad2.cumsum(dim=1).fmod(1.0).to(f0)
         rad = rad + F.pad(rad_acc[:, :-1, :], (0, 0, 1, 0))
+        if abs(phase_init) > 0.0:
+            rad = rad + phase_init
         rad = rad.reshape(f0.shape[0], 1, -1)
         return torch.sin(2.0 * math.pi * rad)
 
-    def forward(self, x: torch.Tensor, f0: torch.Tensor) -> torch.Tensor:
-        har_source = self.fastsinegen(f0) if self.mini_nsf else self.m_source(f0, self.upp).transpose(1, 2)
+    def forward(
+        self,
+        x: torch.Tensor,
+        f0: torch.Tensor,
+        phase_init: float = 0.0,
+        rand_ini: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        if self.mini_nsf:
+            har_source = self.fastsinegen(f0, phase_init=phase_init)
+        else:
+            har_source = self.m_source(f0, self.upp, phase_init=phase_init, rand_ini=rand_ini).transpose(1, 2)
         x = self.conv_pre(x)
         if self.noise_sigma > 0.0:
             x = x + self.noise_sigma * torch.randn_like(x)
@@ -260,8 +294,12 @@ def load_pc_nsf_hifigan_fp32(ckpt_dir: str | Path, device: torch.device) -> PcNs
     return gen
 
 
-def interp_f0_uv(f0: torch.Tensor) -> torch.Tensor:
-    """Log2-interpolate unvoiced gaps when voiced frames exist; preserve all-zero pure silence."""
+def interp_f0_uv(f0: torch.Tensor, max_uv_interp_frames: int = 0) -> torch.Tensor:
+    """Log2-interpolate unvoiced F0 gaps; 0 leaves raw 0.0 (default), >0 fills interior gaps <= N frames, <0 fills all."""
+    if max_uv_interp_frames == 0:
+        f = f0.float()
+        return torch.where(f > 0.0, f, torch.zeros_like(f))
+
     single = f0.ndim == 1
     f0_2d = f0.unsqueeze(0) if single else f0
     arr = f0_2d.detach().float().cpu().numpy().copy()
@@ -269,11 +307,32 @@ def interp_f0_uv(f0: torch.Tensor) -> torch.Tensor:
     for b in range(arr.shape[0]):
         row = arr[b]
         uv = row <= 0.0
-        if uv.any() and not uv.all():
+        if not uv.any() or uv.all():
+            continue
+        if max_uv_interp_frames < 0:
             lf = np.log2(np.where(uv, 1.0, row))
             lf[uv] = np.interp(np.where(uv)[0], np.where(~uv)[0], lf[~uv])
             arr[b] = (2.0 ** lf).astype(np.float32)
             changed = True
+            continue
+        n = len(row)
+        i = 0
+        while i < n:
+            if not uv[i]:
+                i += 1
+                continue
+            j = i
+            while j < n and uv[j]:
+                j += 1
+            if i > 0 and j < n and (j - i) <= max_uv_interp_frames:
+                la = math.log2(float(row[i - 1]))
+                lb = math.log2(float(row[j]))
+                span = float(j - i + 1)
+                for k in range(i, j):
+                    frac = float(k - i + 1) / span
+                    row[k] = 2.0 ** (la + (lb - la) * frac)
+                changed = True
+            i = j
     out = torch.from_numpy(arr).to(device=f0.device, dtype=torch.float32) if changed else f0_2d.float()
     return out.squeeze(0) if single else out
 
@@ -285,6 +344,7 @@ def decode_pc_nsf_fp32(
     f0_86: torch.Tensor,
     chunk_frames: int = 517,
     hop_size: int = 512,
+    max_uv_interp_frames: int = 0,
 ) -> torch.Tensor:
     single = log_mel.ndim == 2
     if single:
@@ -295,17 +355,60 @@ def decode_pc_nsf_fp32(
     mel = log_mel.float()
     T = mel.shape[2]
     if T <= chunk_frames:
-        f0_in = interp_f0_uv(f0_86)
+        f0_in = interp_f0_uv(f0_86, max_uv_interp_frames=max_uv_interp_frames)
         wav = vocoder(mel, f0_in).squeeze(1)
         return wav.squeeze(0) if single else wav
 
     if mel.shape[0] > 1:
-        items = [decode_pc_nsf_fp32(vocoder, mel[i], f0_86[i], chunk_frames=chunk_frames, hop_size=hop_size) for i in range(mel.shape[0])]
+        items = [
+            decode_pc_nsf_fp32(
+                vocoder,
+                mel[i],
+                f0_86[i],
+                chunk_frames=chunk_frames,
+                hop_size=hop_size,
+                max_uv_interp_frames=max_uv_interp_frames,
+            )
+            for i in range(mel.shape[0])
+        ]
         return torch.stack(items, dim=0)
 
-    wav_np = decode_pc_nsf_context_trim(vocoder, mel[0], f0_86[0], sr=44_100, hop_size=hop_size, core_sec=6.0, ctx_frames=16, xfade_ms=15.0)
+    wav_np = decode_pc_nsf_context_trim(
+        vocoder,
+        mel[0],
+        f0_86[0],
+        sr=44_100,
+        hop_size=hop_size,
+        core_sec=6.0,
+        ctx_frames=16,
+        xfade_ms=15.0,
+        max_uv_interp_frames=max_uv_interp_frames,
+    )
     out = torch.from_numpy(wav_np).to(device=mel.device, dtype=torch.float32)
     return out if single else out.unsqueeze(0)
+
+
+def _compute_vocoder_phase_prefix(
+    f0_interp: torch.Tensor,
+    source_sr: float,
+    upp: int,
+    mini_nsf: bool,
+) -> list[float]:
+    """Precompute cumulative cycle offset entering each frame in float64 for seamless chunk phase."""
+    f0_64 = f0_interp.reshape(-1).double()
+    t_all = int(f0_64.shape[0])
+    if t_all <= 1:
+        return [0.0] * t_all
+    s0 = f0_64 / float(source_sr)
+    if mini_nsf:
+        ds0 = F.pad(s0[1:] - s0[:-1], (0, 1))
+        last_rad = s0 * float(upp) + 0.5 * ds0 * float(upp - 1)
+    else:
+        last_rad = s0 * float(upp)
+    rad2 = torch.fmod(last_rad + 0.5, 1.0) - 0.5
+    rad_acc = torch.fmod(rad2.cumsum(dim=0), 1.0)
+    prefix = F.pad(rad_acc[:-1], (1, 0))
+    return prefix.cpu().tolist()
 
 
 @torch.no_grad()
@@ -318,14 +421,26 @@ def decode_pc_nsf_context_trim(
     core_sec: float = 6.0,
     ctx_frames: int = 16,
     xfade_ms: float = 15.0,
+    max_uv_interp_frames: int = 0,
 ) -> np.ndarray:
-    """Decode long log-mel + F0 with symmetric mel/F0 context padding and 15ms waveform crossfade."""
+    """Decode long log-mel + F0 with symmetric mel/F0 context padding, phase continuity, and 15ms crossfade."""
     T_all = mel_full.shape[-1]
-    f0_interp = interp_f0_uv(f0_full.reshape(-1)).to(device=mel_full.device, dtype=torch.float32)
+    f0_interp = interp_f0_uv(f0_full.reshape(-1), max_uv_interp_frames=max_uv_interp_frames).to(
+        device=mel_full.device, dtype=torch.float32
+    )
     if f0_interp.shape[0] < T_all:
         f0_interp = F.pad(f0_interp, (0, T_all - f0_interp.shape[0]))
     elif f0_interp.shape[0] > T_all:
         f0_interp = f0_interp[:T_all]
+
+    phase_prefix = _compute_vocoder_phase_prefix(
+        f0_interp, vocoder.source_sr, vocoder.upp, vocoder.mini_nsf
+    )
+    rand_ini: torch.Tensor | None = None
+    if not vocoder.mini_nsf:
+        dim = vocoder.m_source.l_sin_gen.dim
+        rand_ini = torch.rand(1, 1, dim, device=mel_full.device, dtype=torch.float32)
+        rand_ini[..., 0] = 0
 
     core_f = round(core_sec * sr / hop_size)
     ov_samp = round(xfade_ms * 1e-3 * sr)
@@ -343,7 +458,9 @@ def decode_pc_nsf_context_trim(
 
         seg_mel = mel_full[:, in_start:in_end].float().unsqueeze(0)
         seg_f0 = f0_interp[in_start:in_end].float().unsqueeze(0)
-        seg_wav = vocoder(seg_mel, seg_f0).squeeze().cpu().numpy()
+        seg_wav = vocoder(
+            seg_mel, seg_f0, phase_init=float(phase_prefix[in_start]), rand_ini=rand_ini
+        ).squeeze().cpu().numpy()
 
         left_trim = (pos_f - in_start) * hop_size
         need_samp = (want_end - pos_f) * hop_size
