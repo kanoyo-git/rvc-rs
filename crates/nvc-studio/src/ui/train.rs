@@ -1,12 +1,13 @@
 use leptos::prelude::*;
 
 use crate::api::{FinetuneNvc2Request, InstallEmbedderRequest, encode_uri_component};
-use crate::i18n::Msg;
+use crate::i18n::{Msg, format_one};
 use crate::jobs::JobSlot;
 use crate::state::{Tab, remember_bool, remember_str, use_studio};
 use crate::ui::controls::{
-    DropZone, Icon, IconKind, JobActionBar, LogConsole, SwitchRow, parse_optional_number,
-    parse_required_number, pretrain_display_name, require_non_empty, validation_fail,
+    DropZone, Icon, IconKind, JobActionBar, LogConsole, SegLabel, SegOption, SegmentedGroup,
+    SwitchRow, parse_optional_number, parse_required_number, pretrain_display_name,
+    require_non_empty, train_pretrain_options, validation_fail,
 };
 
 #[component]
@@ -222,6 +223,7 @@ pub fn TrainPanel() -> AnyView {
             heldout_tail_sec,
             lr,
             device: st.nvc2_device.get_untracked(),
+            f0_method: st.nvc2_f0.get_untracked(),
             seed,
             no_v3_ft: st.nvc2_no_v3.get_untracked(),
             auto_steps,
@@ -288,7 +290,8 @@ pub fn TrainPanel() -> AnyView {
                                     }
                                 >
                                     {move || {
-                                        let list = st.options.get().nvc2_pretrains;
+                                        let list =
+                                            train_pretrain_options(&st.options.get().nvc2_pretrains);
                                         let mut items: Vec<_> = list
                                             .into_iter()
                                             .map(|path| {
@@ -478,6 +481,19 @@ pub fn TrainPanel() -> AnyView {
                                 </label>
                             </div>
 
+                            <div class="field">
+                                <span class="label">{move || st.t(Msg::F0Method)}</span>
+                                <SegmentedGroup
+                                    name="nvc2F0"
+                                    draft_key="radio:nvc2F0"
+                                    selected=st.nvc2_f0
+                                    options=vec![
+                                        SegOption { value: "rmvpe", label: SegLabel::Text("RMVPE") },
+                                        SegOption { value: "rmcpe", label: SegLabel::Text("RMCPE") },
+                                    ]
+                                />
+                            </div>
+
                             {view! {
                                 <details
                                     class="more"
@@ -601,7 +617,10 @@ pub fn TrainPanel() -> AnyView {
                                             disabled=move || st.is_busy()
                                             on:click=install_embedder
                                         >
-                                            {move || st.t(Msg::InstallEmbedder)}
+                                            {move || {
+                                                let (_, emb_label) = selected_embedder();
+                                                format_one(st.t(Msg::InstallEmbedder), emb_label)
+                                            }}
                                         </button>
                                         {move || {
                                             st.nvc2_exported_model.get().map(|model| {

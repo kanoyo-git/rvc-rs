@@ -64,6 +64,14 @@ pub fn embedder_label(name: &str) -> &str {
     }
 }
 
+pub fn model_version_label(info: &ModelInfo) -> &'static str {
+    if info.version == "nvc3" || info.embedder.eq_ignore_ascii_case("mhubert147") {
+        "NVC v3"
+    } else {
+        "NVC v2"
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct PitchAvailability {
     pub rmvpe: bool,
@@ -226,6 +234,7 @@ pub struct FinetuneNvc2Request {
     pub heldout_tail_sec: f64,
     pub lr: f64,
     pub device: String,
+    pub f0_method: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seed: Option<u64>,
     pub no_v3_ft: bool,
@@ -496,6 +505,7 @@ mod tests {
             heldout_tail_sec: 0.0,
             lr: 1.5e-4,
             device: "auto".into(),
+            f0_method: "rmcpe".into(),
             seed: None,
             no_v3_ft: false,
             auto_steps: false,
@@ -507,6 +517,7 @@ mod tests {
         let v = serde_json::to_value(&req).unwrap();
         assert!(v.get("seed").is_none());
         assert_eq!(v["operation"], "finetune_nvc2");
+        assert_eq!(v["f0_method"], "rmcpe");
 
         let cover = CoverJobRequest {
             operation: "cover",
@@ -534,5 +545,33 @@ mod tests {
         let cv = serde_json::to_value(&cover).unwrap();
         assert_eq!(cv["dry"], false);
         assert_eq!(cv["operation"], "cover");
+    }
+
+    #[test]
+    fn model_version_label_distinguishes_nvc3_and_nvc2() {
+        let v3 = ModelInfo {
+            speaker_count: 1,
+            speakers: BTreeMap::new(),
+            version: "nvc3".into(),
+            uses_f0: true,
+            sample_rate: Some(44100),
+            info: None,
+            embedded_index: true,
+            embedder: "mhubert147".into(),
+        };
+        assert_eq!(model_version_label(&v3), "NVC v3");
+
+        let v3_legacy_ver = ModelInfo {
+            version: "nvc2".into(),
+            ..v3.clone()
+        };
+        assert_eq!(model_version_label(&v3_legacy_ver), "NVC v3");
+
+        let v2 = ModelInfo {
+            version: "nvc2".into(),
+            embedder: "contentvec".into(),
+            ..v3
+        };
+        assert_eq!(model_version_label(&v2), "NVC v2");
     }
 }

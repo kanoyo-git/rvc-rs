@@ -509,7 +509,7 @@ pub fn VoiceSection(prefix: &'static str, voice: VoiceState, show_unload: bool) 
         let Some(data) = voice.loaded.get() else {
             return String::new();
         };
-        let mut parts = vec!["NVC v2".to_owned()];
+        let mut parts = vec![api::model_version_label(&data.info).to_owned()];
         if let Some(sr) = data.info.sample_rate {
             parts.push(format!("{} kHz", sr / 1000));
         }
@@ -1517,6 +1517,22 @@ pub fn require_non_empty(val: &str, err_msg: &str) -> Result<String, String> {
     }
 }
 
+pub const BUILTIN_PRETRAINS: [&str; 3] = [
+    "assets/pretrained_nvc2/nvc_v3.pt",
+    "assets/pretrained_nvc2/nvc_v2_5.pt",
+    "assets/pretrained_nvc2/nvc_v2.pt",
+];
+
+pub fn train_pretrain_options(installed: &[String]) -> Vec<String> {
+    let mut options: Vec<String> = BUILTIN_PRETRAINS.iter().map(|&p| p.to_owned()).collect();
+    for path in installed {
+        if !options.iter().any(|existing| existing == path) {
+            options.push(path.clone());
+        }
+    }
+    options
+}
+
 pub fn pretrain_display_name(path: &str) -> String {
     let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
     match file {
@@ -1537,7 +1553,7 @@ pub fn validation_fail(st: StudioState, slot: JobSlot, message: String) {
 
 #[cfg(test)]
 mod pretrain_label_tests {
-    use super::pretrain_display_name;
+    use super::{pretrain_display_name, train_pretrain_options};
 
     #[test]
     fn maps_canonical_and_legacy_pretrain_filenames() {
@@ -1548,5 +1564,31 @@ mod pretrain_label_tests {
         assert_eq!(pretrain_display_name("assets/pretrained_nvc2/nvc_v2_5.pt"), "NVC V2.5");
         assert_eq!(pretrain_display_name("assets/pretrained_nvc2/ckpt_15000.pt"), "NVC V2.5");
         assert_eq!(pretrain_display_name("assets/pretrained_nvc2/custom.pt"), "custom.pt");
+    }
+
+    #[test]
+    fn train_pretrain_options_always_offers_v3_v25_v2_with_v3_default() {
+        let opts = train_pretrain_options(&[
+            "assets/pretrained_nvc2/nvc_v3.pt".to_owned(),
+            "assets/pretrained_nvc2/custom.pt".to_owned(),
+        ]);
+        assert_eq!(
+            opts,
+            vec![
+                "assets/pretrained_nvc2/nvc_v3.pt",
+                "assets/pretrained_nvc2/nvc_v2_5.pt",
+                "assets/pretrained_nvc2/nvc_v2.pt",
+                "assets/pretrained_nvc2/custom.pt",
+            ]
+        );
+        let empty = train_pretrain_options(&[]);
+        assert_eq!(
+            empty,
+            vec![
+                "assets/pretrained_nvc2/nvc_v3.pt",
+                "assets/pretrained_nvc2/nvc_v2_5.pt",
+                "assets/pretrained_nvc2/nvc_v2.pt",
+            ]
+        );
     }
 }

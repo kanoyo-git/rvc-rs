@@ -216,6 +216,7 @@ pub struct StudioState {
     pub nvc2_lr: RwSignal<String>,
     pub nvc2_heldout: RwSignal<String>,
     pub nvc2_device: RwSignal<String>,
+    pub nvc2_f0: RwSignal<String>,
     pub nvc2_details_open: RwSignal<bool>,
     pub nvc2_no_v3: RwSignal<bool>,
     pub nvc2_l2sp: RwSignal<String>,
@@ -344,7 +345,9 @@ impl StudioState {
             p_results: RwSignal::new(Vec::new()),
 
             exp_name: RwSignal::new(String::new()),
-            nvc2_pretrain: RwSignal::new(String::new()),
+            nvc2_pretrain: RwSignal::new(
+                crate::ui::controls::BUILTIN_PRETRAINS[0].to_owned(),
+            ),
             nvc2_pretrain_path: RwSignal::new(String::new()),
             nvc2_input_path: RwSignal::new(String::new()),
             nvc2_auto_steps: RwSignal::new(false),
@@ -354,6 +357,7 @@ impl StudioState {
             nvc2_lr: RwSignal::new("0.00015".to_owned()),
             nvc2_heldout: RwSignal::new("0".to_owned()),
             nvc2_device: RwSignal::new("auto".to_owned()),
+            nvc2_f0: RwSignal::new("rmvpe".to_owned()),
             nvc2_details_open: RwSignal::new(false),
             nvc2_no_v3: RwSignal::new(false),
             nvc2_l2sp: RwSignal::new(String::new()),
@@ -878,15 +882,10 @@ impl StudioState {
         if let Some(v) = get_str("field:expName") {
             self.exp_name.set(v);
         }
-        let default_pre = opts
-            .nvc2_pretrains
-            .iter()
-            .find(|p| p.ends_with("/nvc_v3.pt") || p.as_str() == "nvc_v3.pt")
-            .or_else(|| opts.nvc2_pretrains.first())
-            .cloned()
-            .unwrap_or_else(|| "custom".to_owned());
+        let train_pretrains = crate::ui::controls::train_pretrain_options(&opts.nvc2_pretrains);
+        let default_pre = train_pretrains[0].clone();
         if let Some(v) = get_str("field:nvc2Pretrain")
-            .filter(|p| p == "custom" || opts.nvc2_pretrains.contains(p))
+            .filter(|p| p == "custom" || train_pretrains.contains(p))
         {
             self.nvc2_pretrain.set(v);
         } else {
@@ -918,6 +917,11 @@ impl StudioState {
         }
         if let Some(v) = get_str("field:nvc2Device") {
             self.nvc2_device.set(v);
+        }
+        if let Some(v) = get_str("radio:nvc2F0")
+            .filter(|m| matches!(m.as_str(), "rmvpe" | "rmcpe"))
+        {
+            self.nvc2_f0.set(v);
         }
         if let Some(v) = get_bool("details:train:nvc2Advanced") {
             self.nvc2_details_open.set(v);
@@ -960,11 +964,11 @@ impl StudioState {
         match api::get_json::<StudioOptions>("/api/studio/options", true, lang).await {
             Ok(latest) => {
                 self.options.set(latest.clone());
-                if !latest.nvc2_pretrains.is_empty() {
-                    let cur = self.nvc2_pretrain.get_untracked();
-                    if cur != "custom" && !latest.nvc2_pretrains.contains(&cur) {
-                        self.nvc2_pretrain.set(latest.nvc2_pretrains[0].clone());
-                    }
+                let train_pretrains =
+                    crate::ui::controls::train_pretrain_options(&latest.nvc2_pretrains);
+                let cur = self.nvc2_pretrain.get_untracked();
+                if cur != "custom" && !train_pretrains.contains(&cur) {
+                    self.nvc2_pretrain.set(train_pretrains[0].clone());
                 }
                 if !latest
                     .presets
@@ -1714,9 +1718,10 @@ pub fn remember_bool(st: StudioState, key: &str, value: bool) {
 }
 
 pub fn format_inspect_rows(lang: Lang, info: &ModelInfo) -> Vec<(String, String)> {
+    let ver = api::model_version_label(info);
     let arch = match info.sample_rate {
-        Some(sr) => format!("NVC v2 · {} kHz", sr / 1000),
-        None => "NVC v2".to_owned(),
+        Some(sr) => format!("{ver} · {} kHz", sr / 1000),
+        None => ver.to_owned(),
     };
     let speakers = if info.speakers.is_empty() {
         info.speaker_count.to_string()

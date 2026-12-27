@@ -21,7 +21,10 @@ use super::content::{
 use super::losses::{Nvc2SpectralLoss, energy_balanced_flow_loss};
 use super::mel::{Nvc2MelExtractor, build_harmonic_mel_comb, extract_log_rms_86hz};
 use super::perturb::gpu_timbre_perturb_with_degrade;
-use super::pitch::{align_f0_vuv_to_mel, apply_f0_dropout, encode_f0_features, extract_full_f0_vuv};
+use super::pitch::{
+    align_f0_vuv_to_mel, apply_f0_dropout, encode_f0_features, extract_full_f0_vuv,
+    extract_full_f0_vuv_rmcpe,
+};
 use crate::audio;
 use crate::catalog::{Embedder, Paths};
 use crate::checkpoint::{
@@ -29,10 +32,12 @@ use crate::checkpoint::{
     write::{self, Key, Value},
 };
 use crate::model::ema::Ema;
+use crate::model::fcpe::Fcpe;
 use crate::model::optimizer::{AdamW, clip_grad_norm};
 use crate::model::precision::Precision;
 use crate::model::rmvpe::Rmvpe;
 use crate::model::weights::{self, Weights};
+use crate::model::{FCPE_CHECKPOINT, PitchMethod};
 
 #[derive(Args, Clone, Debug, Deserialize)]
 #[serde(default)]
@@ -62,6 +67,9 @@ pub struct Request {
     pub lr: f64,
     #[arg(long, default_value = "auto")]
     pub device: String,
+    /// Pitch extractor used during dataset preparation (`rmvpe` default or `rmcpe`).
+    #[arg(long, value_enum, default_value_t = PitchMethod::Rmvpe)]
+    pub f0_method: PitchMethod,
     #[arg(long, default_value_t = 2026)]
     pub seed: u64,
     /// Disable V3 finetune defaults (falls back to legacy V2 recipe without L2-SP or null CFG distill).
@@ -100,6 +108,7 @@ impl Default for Request {
             heldout_tail_sec: 0.0,
             lr: 1.5e-4,
             device: "auto".to_owned(),
+            f0_method: PitchMethod::Rmvpe,
             seed: 2026,
             no_v3_ft: false,
             auto_steps: false,
@@ -213,10 +222,14 @@ pub fn run(
     };
 
     ensure!(
-        progress("Preparing NVC v2 assets").is_continue(),
+        matches!(request.f0_method, PitchMethod::Rmvpe | PitchMethod::Rmcpe),
+        "NVC training supports only rmvpe or rmcpe pitch extraction"
+    );
+    ensure!(
+        progress("Preparing NVC assets").is_continue(),
         "finetune cancelled"
     );
-    crate::assets::pitch(paths, crate::model::PitchMethod::Rmvpe, &mut progress)?;
+    crate::assets::pitch(paths, request.f0_method, &mut progress)?;
 
     let device = weights::device(&request.device)?;
     let amp = match device {
@@ -259,13 +272,20 @@ pub fn run(
         "finetune cancelled"
     );
     let rmvpe = Rmvpe::load(&paths.rmvpe.join("rmvpe.pt"), device, Kind::Float)?;
+    let fcpe = if request.f0_method == PitchMethod::Rmcpe {
+        Some(Fcpe::load(&paths.root.join(FCPE_CHECKPOINT), device)?)
+    } else {
+        None
+    };
     let dataset = prepare_dataset(
         &input_path,
         &audio_cfg,
         request.heldout_tail_sec,
         &rmvpe,
+        fcpe.as_ref(),
         device,
     )?;
+    drop(fcpe);
     drop(rmvpe);
 
     let mel_ext = Nvc2MelExtractor::new(audio_cfg.clone(), device)?;
@@ -759,7 +779,18 @@ fn save_finetuned_checkpoint(
         ("null_cfg_prob".into(), Value::Meta(json!(null_cfg_prob))),
         (
             "info".into(),
-            Value::Meta(json!(format!("NVC v2 · {voice_name}"))),
+            Value::Meta(json!(format!(
+                "{} · {voice_name}",
+                if model_cfg.use_timbre_perceiver
+                    || model_cfg.use_baked_timbre_tokens
+                    || model_cfg.use_decoupled_adaln
+                    || model_cfg.encoder_name.eq_ignore_ascii_case("mhubert147")
+                {
+                    "NVC v3"
+                } else {
+                    "NVC v2"
+                }
+            ))),
         ),
     ];
     if let Some(idx) = artist_index {
@@ -781,6 +812,7 @@ fn prepare_dataset(
     cfg: &AudioConfig,
     heldout_tail_sec: f64,
     rmvpe: &Rmvpe,
+    fcpe: Option<&Fcpe>,
     device: Device,
 ) -> Result<PreparedDataset> {
     let mut train_wav_44 = if input.is_file() {
@@ -854,7 +886,10 @@ fn prepare_dataset(
     };
 
     let train_wav_16 = audio::resample(&train_wav_44, cfg.sr, cfg.analysis_sr);
-    let (f0_t, vuv_t) = extract_full_f0_vuv(rmvpe, &train_wav_44, cfg.sr, device)?;
+    let (f0_t, vuv_t) = match fcpe {
+        Some(fcpe) => extract_full_f0_vuv_rmcpe(rmvpe, fcpe, &train_wav_44, cfg.sr, device)?,
+        None => extract_full_f0_vuv(rmvpe, &train_wav_44, cfg.sr, device)?,
+    };
     let f0_100 = Vec::<f32>::try_from(f0_t.f_to_device(Device::Cpu)?)?;
     let vuv_100 = Vec::<f32>::try_from(vuv_t.f_to_device(Device::Cpu)?)?;
 

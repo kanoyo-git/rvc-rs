@@ -205,7 +205,7 @@ fn main() -> Result<()> {
         #[cfg(feature = "inference")]
         Command::Train(request) => {
             let (_runtime, cancelled) = spawn_ctrl_c_listener()?;
-            nvc::assets::pitch(&paths, model::PitchMethod::Rmvpe, &mut nvc::assets::stderr())?;
+            nvc::assets::pitch(&paths, request.f0_method, &mut nvc::assets::stderr())?;
             let report = model::nvc2::finetune::run(&paths, request, |line| {
                 eprintln!("{line}");
                 if cancelled.load(std::sync::atomic::Ordering::Relaxed) {

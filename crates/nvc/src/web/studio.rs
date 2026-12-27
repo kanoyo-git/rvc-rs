@@ -348,6 +348,8 @@ enum Extra {
         lr: f64,
         #[serde(default = "automatic")]
         device: String,
+        #[serde(default)]
+        f0_method: PitchMethod,
         #[serde(default = "default_nvc2_seed")]
         seed: u64,
         #[serde(default)]
@@ -411,6 +413,7 @@ impl Extra {
                 heldout_tail_sec,
                 lr,
                 device,
+                f0_method,
                 seed,
                 no_v3_ft,
                 auto_steps,
@@ -440,7 +443,11 @@ impl Extra {
                         (Some(guard), dir)
                     }
                 };
-                crate::assets::pitch(paths, PitchMethod::Rmvpe, &mut prepare)?;
+                ensure!(
+                    matches!(f0_method, PitchMethod::Rmvpe | PitchMethod::Rmcpe),
+                    "NVC training supports only rmvpe or rmcpe pitch extraction"
+                );
+                crate::assets::pitch(paths, f0_method, &mut prepare)?;
                 *lock(&state.voice)? = None;
                 let request = model::nvc2::finetune::Request {
                     pretrain,
@@ -453,6 +460,7 @@ impl Extra {
                     heldout_tail_sec,
                     lr,
                     device,
+                    f0_method,
                     seed,
                     no_v3_ft,
                     auto_steps,

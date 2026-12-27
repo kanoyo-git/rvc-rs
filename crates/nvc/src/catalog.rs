@@ -168,7 +168,7 @@ fn resolve_vocoder_dir(path: &Path) -> Result<PathBuf> {
 
 impl ModelInfo {
     pub fn is_nvc2(&self) -> bool {
-        self.version == "nvc2"
+        matches!(self.version.as_str(), "nvc2" | "nvc3")
     }
 
     pub fn read(path: &Path) -> Result<Self> {
@@ -257,11 +257,24 @@ impl ModelInfo {
             .get("do_normalize")
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let use_decoupled = model_cfg
+            .get("use_decoupled_adaln")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        let version = if use_perceiver
+            || use_baked
+            || use_decoupled
+            || embedder == Embedder::Mhubert147
+        {
+            "nvc3"
+        } else {
+            "nvc2"
+        };
         let info = checkpoint.metadata("info")?.as_ref().map(python_string);
         Ok(Self {
             speaker_count,
             speakers: BTreeMap::new(),
-            version: "nvc2".to_owned(),
+            version: version.to_owned(),
             uses_f0: true,
             sample_rate,
             info,
